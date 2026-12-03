@@ -28,6 +28,7 @@ MainActor.assumeIsolated {
     runPolishChecks()
     runSharedAttachmentChecks()
     runShelfChecks()
+    runShelfFixChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

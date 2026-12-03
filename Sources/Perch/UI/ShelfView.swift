@@ -15,7 +15,8 @@ struct ShelfView: View {
                 }
                 Spacer()
                 if !shelf.items.isEmpty {
-                    DragOutView(urls: shelf.items.map(\.url), onDragged: { shelf.clear() }) {
+                    DragOutView(urls: shelf.items.filter { !$0.isOnMissingVolume }.map(shelf.url(of:)),
+                                onDragged: { op in shelf.dragEnded(shelf.items.filter { !$0.isOnMissingVolume }, operation: op) }) {
                         Label("Drag all", systemImage: "square.stack.3d.up")
                             .font(.system(size: Theme.s(11), weight: .medium)).foregroundStyle(Theme.text)
                             .padding(.horizontal, 10).padding(.vertical, 5)
@@ -23,7 +24,6 @@ struct ShelfView: View {
                             .overlay(Capsule().strokeBorder(Theme.hairline))
                     }
                     .fixedSize()
-                    .help("Drag every item into a folder")
                     SecondaryButton(title: "AirDrop", symbol: "dot.radiowaves.left.and.right") { shelf.airDrop(shelf.items) }
                     Button("Clear") { shelf.clear() }.buttonStyle(.plain)
                         .font(.system(size: Theme.s(11), weight: .semibold)).foregroundStyle(Theme.secondary)
@@ -46,7 +46,8 @@ struct ShelfView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 10)], spacing: 10) {
                         ForEach(shelf.items) { item in
-                            DragOutView(urls: [item.url], onDragged: { shelf.remove([item.id]) },
+                            DragOutView(urls: item.isOnMissingVolume ? [] : [shelf.url(of: item)],
+                                        onDragged: { op in shelf.dragEnded([item], operation: op) },
                                         onDoubleClick: { shelf.open(item) },
                                         menu: { menu(for: item) }) {
                                 ShelfTile(item: item)
@@ -77,7 +78,8 @@ private struct ShelfTile: View {
         VStack(spacing: 6) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().aspectRatio(contentMode: .fit).frame(width: 44, height: 44)
-            Text(item.name).font(.system(size: Theme.s(10))).foregroundStyle(Theme.text)
+                .opacity(item.isOnMissingVolume ? 0.35 : 1)
+            Text(item.isOnMissingVolume ? "\(item.name)\n(drive not connected)" : item.name).font(.system(size: Theme.s(10))).foregroundStyle(Theme.text)
                 .lineLimit(2).multilineTextAlignment(.center).truncationMode(.middle)
         }
         .padding(6)

@@ -47,3 +47,33 @@ import PerchCore
         expectEqual(shelf.items.count, Shelf.limit)
     }
 }
+
+@MainActor func runShelfFixChecks() {
+    suite("items on an unplugged drive are kept") {
+        let dir = tempFileURL().deletingLastPathComponent()
+        let store = dir.appendingPathComponent("shelf.json")
+        let offline = ShelfItem(id: UUID(), url: URL(fileURLWithPath: "/Volumes/PerchNotMounted-\(UUID().uuidString)/report.pdf"),
+                                bookmark: nil, addedAt: Date())
+        try JSONEncoder().encode([offline]).write(to: store)
+        let loaded = Shelf.load(from: store)
+        expectEqual(loaded.items.map(\.name), ["report.pdf"], "kept while the drive is away")
+    }
+    suite("damaged shelf file is set aside, not overwritten") {
+        let dir = tempFileURL().deletingLastPathComponent()
+        let store = dir.appendingPathComponent("shelf.json")
+        try Data("{oops".utf8).write(to: store)
+        expect(Shelf.load(from: store).items.isEmpty, "loads empty")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        expect(names.contains { $0.hasPrefix("shelf.corrupt-") }, "damaged copy kept: \(names)")
+    }
+    suite("file reference URLs are normalised") {
+        let dir = tempFileURL().deletingLastPathComponent()
+        let f = dir.appendingPathComponent("ref.txt")
+        try Data("x".utf8).write(to: f)
+        let ref = (f as NSURL).fileReferenceURL()!
+        var shelf = Shelf()
+        shelf.add([ref], at: Date())
+        expectEqual(shelf.items.first?.name, "ref.txt")
+        expectEqual(shelf.add([f], at: Date()), 0, "same file via path isn't a duplicate")
+    }
+}

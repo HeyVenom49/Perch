@@ -48,6 +48,8 @@ enum EarsContent: Equatable {
     @ObservationIgnored private var openedByHover = false
     /// After a close with the pointer still on the notch, wait until it leaves before hover can reopen.
     @ObservationIgnored private var hoverSuppressedUntilLeave = false
+    /// A system window Perch opened (AirDrop picker) is in use: clicks there mustn't close the panel.
+    static var systemWindowActive = false
     /// A context menu from the panel is open (it sits outside the panel's frame).
     @ObservationIgnored private var menuOpen = false
 
@@ -90,8 +92,8 @@ enum EarsContent: Equatable {
 
     /// Files are being dragged over the notch: open on the Shelf so they can be dropped.
     func openForDrop() {
+        guard !isOpen else { return }   // already open (e.g. dragging a clip out): leave the tab alone
         UserDefaults.standard.set(PanelTab.shelf.rawValue, forKey: PanelTab.defaultsKey)
-        guard !isOpen else { return }
         open(takeFocus: false)
         startHoverTracking()   // closes again if the drag leaves without dropping
     }
@@ -283,7 +285,8 @@ enum EarsContent: Equatable {
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown], handler: { [weak self] event in
             // Clicks in Perch's regular windows (Settings) close the panel. Popovers, menus and the
             // file picker belong to the panel's own interactions, so clicks there must not close it.
-            if let self, let w = event.window, w !== self.panel, w.styleMask.contains(.titled), !(w is NSPanel) {
+            if let self, !NotchController.systemWindowActive, let w = event.window, w !== self.panel,
+               w.styleMask.contains(.titled), !(w is NSPanel) {
                 MainActor.assumeIsolated { self.close() }
             }
             return event

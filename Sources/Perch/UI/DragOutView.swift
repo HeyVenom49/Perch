@@ -5,7 +5,7 @@ import SwiftUI
 /// Finder chooses: same disk moves, other disk copies; hold ⌥ to copy, ⌘ to move.
 struct DragOutView<Content: View>: NSViewRepresentable {
     let urls: [URL]
-    var onDragged: () -> Void
+    var onDragged: (NSDragOperation) -> Void
     var onDoubleClick: () -> Void = {}
     var menu: () -> NSMenu? = { nil }
     @ViewBuilder var content: () -> Content
@@ -24,6 +24,11 @@ struct DragOutView<Content: View>: NSViewRepresentable {
         return v
     }
 
+    /// Size to the SwiftUI content (an NSView with internal Auto Layout has no intrinsic size).
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: DragSourceNSView, context: Context) -> CGSize? {
+        nsView.host?.fittingSize
+    }
+
     func updateNSView(_ v: DragSourceNSView, context: Context) {
         v.host?.rootView = AnyView(content())
         update(v)
@@ -40,7 +45,7 @@ struct DragOutView<Content: View>: NSViewRepresentable {
 final class DragSourceNSView: NSView, NSDraggingSource {
     var host: NSHostingView<AnyView>?
     var urls: [URL] = []
-    var onDragged: () -> Void = {}
+    var onDragged: (NSDragOperation) -> Void = { _ in }
     var onDoubleClick: () -> Void = {}
     var makeMenu: () -> NSMenu? = { nil }
     private var downEvent: NSEvent?
@@ -50,6 +55,10 @@ final class DragSourceNSView: NSView, NSDraggingSource {
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let menu = makeMenu() {   // ctrl-click = right-click
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
         downEvent = event
         if event.clickCount == 2 { onDoubleClick() }
     }
@@ -74,10 +83,10 @@ final class DragSourceNSView: NSView, NSDraggingSource {
 
     func draggingSession(_ session: NSDraggingSession,
                          sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        context == .outsideApplication ? [.copy, .move, .generic] : []
+        context == .outsideApplication ? [.copy, .move, .generic, .delete] : []   // .delete = drop on the Trash
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        if !operation.isEmpty { onDragged() }   // dropped somewhere: it leaves the shelf
+        if !operation.isEmpty { onDragged(operation) }   // dropped somewhere: the shelf decides what leaves
     }
 }
