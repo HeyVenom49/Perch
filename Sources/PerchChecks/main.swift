@@ -17,6 +17,7 @@ MainActor.assumeIsolated {
     runCalendarFixChecks()
     runAlertQueueChecks()
     runUpdatedAtChecks()
+    runPhraseChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")
