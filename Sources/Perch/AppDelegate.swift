@@ -66,6 +66,8 @@ import CoreSpotlight
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
         externalNotches = ExternalNotches(controller: notch)
+        settingsWindow.spotlight = spotlight
+        settingsWindow.externalNotches = externalNotches
         pendingURLs.forEach { commands.handle($0) }
         pendingURLs.removeAll()
     }

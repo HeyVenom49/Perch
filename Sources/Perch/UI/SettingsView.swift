@@ -9,6 +9,8 @@ struct SettingsView: View {
     let clips: ClipWatcher
     let prompts: DayPrompts
     let reminders: RemindersSync
+    let spotlight: SpotlightIndexer
+    let externalNotches: ExternalNotches
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -92,6 +94,30 @@ struct SettingsView: View {
                 Text("Clip history is kept in memory only and is gone when Perch quits. Images you attach to a task are saved in Perch's data folder. Copies that password managers mark as private are skipped.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Shortcuts & Siri") {
+                Text("In the Shortcuts app, add an \"Open URL\" action with one of these links. Name the shortcut (e.g. \"Start focus\") and say \"Hey Siri, start focus\".")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(Self.links, id: \.0) { link in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(link.0).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                            Text(link.1).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Copy") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(link.0, forType: .string)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            Section("Around the Mac") {
+                Toggle("Show open tasks in Spotlight",
+                       isOn: Binding(get: { spotlight.enabled }, set: { spotlight.enabled = $0 }))
+                Toggle("Show a notch on other displays",
+                       isOn: Binding(get: { externalNotches.enabled }, set: { externalNotches.enabled = $0 }))
+            }
             Section("Data") {
                 HStack {
                     Button("Export data…", action: export)
@@ -109,6 +135,14 @@ struct SettingsView: View {
         .frame(width: 420)
         .fixedSize()
     }
+
+    static let links: [(String, String)] = [
+        ("perch://add?text=call%20mom%20tomorrow%20at%205pm", "Add a task (plain-English dates; use %20 for spaces)"),
+        ("perch://focus/start?minutes=25", "Start a focus timer (minutes=0 for stopwatch)"),
+        ("perch://focus/stop", "Stop the focus timer"),
+        ("perch://today", "Copy today's tasks and events"),
+        ("perch://open?tab=calendar", "Open Perch on a tab"),
+    ]
 
     private func addICS() {
         let raw = newICS.trimmingCharacters(in: .whitespacesAndNewlines)

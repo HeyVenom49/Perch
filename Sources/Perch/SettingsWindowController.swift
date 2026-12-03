@@ -10,6 +10,8 @@ import PerchCore
     private let clips: ClipWatcher
     private let prompts: DayPrompts
     private let reminders: RemindersSync
+    var spotlight: SpotlightIndexer!
+    var externalNotches: ExternalNotches!
     private let onPreview: () -> Void
 
     init(store: PlannerStore, calendar: CalendarService, alerts: AlertCenter, clips: ClipWatcher,
@@ -26,7 +28,9 @@ import PerchCore
     func show() {
         if window == nil {
             let host = NSHostingController(rootView: SettingsView(store: store, calendar: calendar, alerts: alerts, clips: clips,
-                                                                prompts: prompts, reminders: reminders, onPreview: onPreview))
+                                                                prompts: prompts, reminders: reminders,
+                                                                spotlight: spotlight, externalNotches: externalNotches,
+                                                                onPreview: onPreview))
             let w = NSWindow(contentViewController: host)
             w.title = "Perch Settings"
             w.styleMask = [.titled, .closable]
