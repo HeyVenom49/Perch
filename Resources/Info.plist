@@ -11,6 +11,13 @@
 	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>26.0</string>
 	<key>LSUIElement</key><true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>local.perch.app</string>
+			<key>CFBundleURLSchemes</key><array><string>perch</string></array>
+		</dict>
+	</array>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCalendarsFullAccessUsageDescription</key><string>Perch shows your upcoming events in the notch and reminds you before meetings. It never changes your calendar.</string>
 	<key>NSDesktopFolderUsageDescription</key><string>Perch shows your new screenshots in Clips so you can drag them into other apps.</string>

@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import PerchCore
+import CoreSpotlight
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
@@ -15,6 +16,10 @@ import PerchCore
     private let dictation = Dictation()
     private var prompts: DayPrompts!
     private var reminders: RemindersSync!
+    private var commands: CommandRunner!
+    private var spotlight: SpotlightIndexer!
+    /// URLs that arrive before launch finishes (Perch opened by a link).
+    private var pendingURLs: [URL] = []
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
@@ -57,6 +62,23 @@ import PerchCore
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                     reminders: reminders) { [weak self] in self?.notch.open() }
         buildStatusItem()
+        commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
+        spotlight = SpotlightIndexer(store: store)
+        pendingURLs.forEach { commands.handle($0) }
+        pendingURLs.removeAll()
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let commands else { pendingURLs += urls; return }
+        urls.forEach { commands.handle($0) }
+    }
+
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType else { return false }
+        UserDefaults.standard.set(PanelTab.today.rawValue, forKey: PanelTab.defaultsKey)
+        notch.open()
+        return true
     }
 
     private func applyPanelSize() {
