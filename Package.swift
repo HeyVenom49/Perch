@@ -6,16 +6,18 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         .target(name: "PerchCore"),
+        .target(name: "PerchUI", dependencies: ["PerchCore"]),
+        .executableTarget(name: "PerchSnapshots", dependencies: ["PerchUI", "PerchCore"]),
         .executableTarget(
             name: "Perch",
-            dependencies: ["PerchCore"],
+            dependencies: ["PerchCore", "PerchUI"],
             linkerSettings: [
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("AVFoundation"),
             ]
         ),
-        .executableTarget(name: "PerchChecks", dependencies: ["PerchCore"]),
+        .executableTarget(name: "PerchChecks", dependencies: ["PerchCore", "PerchUI"]),
     ],
     swiftLanguageModes: [.v6]
 )

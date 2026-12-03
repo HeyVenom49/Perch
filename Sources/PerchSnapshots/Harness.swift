@@ -1,0 +1,67 @@
+import SwiftUI
+import AppKit
+import PerchUI
+
+/// Renders views to @2x PNGs and keeps a gallery index.
+@MainActor final class Snapshots {
+    let outDir: URL
+    private(set) var entries: [(group: String, name: String, file: String, note: String)] = []
+    init(outDir: URL) {
+        self.outDir = outDir
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+    }
+
+    func render<V: View>(_ group: String, _ name: String, note: String = "", _ view: V) {
+        let r = ImageRenderer(content: view.environment(\.colorScheme, .dark))
+        r.scale = 2
+        guard let cg = r.cgImage,
+              let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else {
+            print("FAILED \(name)"); return
+        }
+        let file = name.lowercased().replacingOccurrences(of: " ", with: "-") + ".png"
+        try? png.write(to: outDir.appendingPathComponent(file))
+        entries.append((group, name, file, note))
+        print("rendered \(file) \(cg.width)x\(cg.height)")
+    }
+
+    func writeGallery(title: String) {
+        var html = "<h2>\(title)</h2>\n<p class=\"subtitle\">Rendered by real SwiftUI from the PerchUI views with sample data.</p>\n"
+        var group = ""
+        for e in entries {
+            if e.group != group { group = e.group; html += "<h3 style=\"margin-top:28px\">\(group)</h3>\n" }
+            html += "<div class=\"section\"><p class=\"subtitle\" style=\"margin:6px 0\"><b>\(e.name)</b>\(e.note.isEmpty ? "" : " — \(e.note)")</p>"
+            html += "<img src=\"/files/\(e.file)\" style=\"width:100%;border-radius:10px;display:block\"></div>\n"
+        }
+        try? html.write(to: outDir.appendingPathComponent("gallery.html"), atomically: true, encoding: .utf8)
+    }
+}
+
+enum Samples {
+    static let thumbs = "/System/Library/Desktop Pictures/.thumbnails/"
+    static let wallpaper = NSImage(contentsOfFile: "/System/Library/Desktop Pictures/Mac Blue.heic")
+    static let art = NSImage(contentsOfFile: thumbs + "Catalina Sunset.heic")
+}
+
+/// Desktop + menu bar + panel dropping out of the notch, for realistic context.
+struct Stage<Panel: View>: View {
+    var height: CGFloat
+    var width: CGFloat = 1180
+    @ViewBuilder var panel: Panel
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let w = Samples.wallpaper {
+                Image(nsImage: w).resizable().aspectRatio(contentMode: .fill).frame(width: width, height: height).clipped()
+            } else { Color.gray }
+            HStack(spacing: 18) {
+                Image(systemName: "apple.logo").font(.system(size: 13, weight: .semibold))
+                Text("Safari").fontWeight(.bold); Text("File"); Text("Edit"); Text("View"); Text("History")
+                Spacer()
+                Image(systemName: "wifi"); Image(systemName: "battery.75percent"); Text("Thu 4 Dec  10:42")
+            }
+            .font(.system(size: 13)).foregroundStyle(.white)
+            .padding(.horizontal, 16).frame(height: 32).background(.black.opacity(0.18))
+            panel
+        }
+        .frame(width: width, height: height)
+    }
+}
