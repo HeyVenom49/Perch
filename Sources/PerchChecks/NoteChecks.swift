@@ -8,6 +8,7 @@ import PerchCore
         let store = makeStore(clock, url: url)
         let d = store.today
         store.setNote("hello", for: d)
+        store.flush()   // notes save debounced; the app flushes on panel close and quit
         expectEqual(makeStore(clock, url: url).note(for: d), "hello")
         expectEqual(store.noteDays(), [d])
         store.setNote("", for: d)

@@ -32,6 +32,7 @@ public struct AlertScheduler: Sendable {
     public mutating func due(events: [CalendarEvent], tasks: [TaskItem], now: Date,
                              calendar: Calendar = .current) -> [PerchAlert] {
         firedAt = firedAt.filter { $0.value > now.addingTimeInterval(-86_400) }
+        snoozed = snoozed.filter { $0.value > now.addingTimeInterval(-86_400) }   // e.g. the event was deleted
         var out: [PerchAlert] = []
         for a in candidates(events: events, tasks: tasks, calendar: calendar) {
             if let until = snoozed[a.id] {

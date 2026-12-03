@@ -25,6 +25,7 @@ MainActor.assumeIsolated {
     runSyncSafetyChecks()
     runCommandChecks()
     runSpotlightChecks()
+    runPolishChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

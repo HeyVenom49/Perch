@@ -43,14 +43,15 @@ public enum DayPlanner {
         return out
     }
 
+    /// Rounds up to the next multiple of `minutes` (exact multiples stay put): 09:14:30 → 09:15, 09:00:20 → 09:15.
     static func roundUp(_ date: Date, minutes: Int, calendar: Calendar) -> Date {
-        let c = calendar.dateComponents([.minute, .second, .nanosecond], from: date)
-        let m = c.minute ?? 0
-        let extra = (minutes - m % minutes) % minutes
-        let floored = calendar.date(bySetting: .second, value: 0, of: date) ?? date
-        let base = calendar.date(byAdding: .nanosecond, value: -(c.nanosecond ?? 0), to: floored) ?? floored
-        if extra == 0 && (c.second ?? 0) == 0 { return base }
-        return calendar.date(byAdding: .minute, value: extra == 0 ? minutes : extra, to: base) ?? date
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: date)
+        var floor = c
+        floor.second = 0; floor.nanosecond = 0
+        floor.minute = (c.minute ?? 0) / minutes * minutes
+        guard let base = calendar.date(from: floor) else { return date }
+        let exact = (c.minute ?? 0) % minutes == 0 && (c.second ?? 0) == 0 && (c.nanosecond ?? 0) == 0
+        return exact ? base : calendar.date(byAdding: .minute, value: minutes, to: base) ?? date
     }
 
     public static func wrapUp(tasks: [TaskItem], today: DayKey, calendar: Calendar = .current) -> WrapUp {

@@ -5,6 +5,11 @@ import Observation
 @MainActor @Observable public final class PlannerStore {
     public private(set) var data: PlannerData
     public private(set) var lastError: String?
+    /// True when the data file couldn't be read or moved aside; saving would destroy it.
+    public private(set) var isReadOnly = false
+    /// Notes save this long after the last keystroke (other changes save immediately).
+    @ObservationIgnored public var noteSaveDelay: TimeInterval = 0.5
+    @ObservationIgnored private var pendingNoteSave: DispatchWorkItem?
     /// Bumped when the calendar day changes so views recompute "today".
     public var dayToken = 0
 
@@ -25,6 +30,10 @@ import Observation
         case .unrecoverable(let corrupt):
             data = .empty
             lastError = "Your data file couldn't be read, so Perch started fresh. The damaged copy is saved as \(corrupt.lastPathComponent)."
+        case .unreadableInPlace:
+            data = .empty
+            isReadOnly = true
+            lastError = "Your data file couldn't be read and couldn't be moved aside, so Perch isn't saving anything until it's fixed. Open Settings › Show data folder."
         }
     }
 
@@ -54,9 +63,12 @@ import Observation
 
     public func updateTask(_ id: UUID, _ change: (inout TaskItem) -> Void) {
         guard let i = data.tasks.firstIndex(where: { $0.id == id }) else { return }
+        let before = data.tasks[i].attachments
         change(&data.tasks[i])
         if let clean = TaskQueries.normalizedTitle(data.tasks[i].title) { data.tasks[i].title = clean }
         data.tasks[i].updatedAt = now()
+        let kept = Set(data.tasks[i].attachments.map(\.id))
+        removeOwnedFiles(before.filter { !kept.contains($0.id) })
         save()
     }
 
@@ -79,6 +91,7 @@ import Observation
     }
 
     public func deleteTask(_ id: UUID) {
+        removeOwnedFiles(data.tasks.first { $0.id == id }?.attachments ?? [])
         data.tasks.removeAll { $0.id == id }
         save()
     }
@@ -118,13 +131,46 @@ import Observation
 
     // MARK: Saving
 
+    /// Applies a change now and saves it shortly after (notes).
+    func mutateDataDeferred(_ change: (inout PlannerData) -> Void) {
+        change(&data)
+        scheduleNoteSave()
+    }
+
     /// Applies a change to the data and saves it.
     func mutateData(_ change: (inout PlannerData) -> Void) {
         change(&data)
         save()
     }
 
+    /// Folder for files Perch itself creates for attachments (e.g. saved clip images).
+    public var attachmentsDirectory: URL { file.url.deletingLastPathComponent().appendingPathComponent("attachments", isDirectory: true) }
+
+    /// Deletes attachment files Perch created (never the user's own files).
+    func removeOwnedFiles(_ attachments: [Attachment]) {
+        let dir = attachmentsDirectory.standardizedFileURL.path + "/"
+        for a in attachments where a.kind == .file && a.url.isFileURL && a.url.standardizedFileURL.path.hasPrefix(dir) {
+            try? FileManager.default.removeItem(at: a.url)
+        }
+    }
+
+    /// Writes any pending (debounced) note changes now.
+    public func flush() {
+        guard pendingNoteSave != nil else { return }
+        save()
+    }
+
+    func scheduleNoteSave() {
+        pendingNoteSave?.cancel()
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.save() } }
+        pendingNoteSave = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + noteSaveDelay, execute: work)
+    }
+
     func save() {
+        pendingNoteSave?.cancel()
+        pendingNoteSave = nil
+        guard !isReadOnly else { return }
         do { try file.save(data) } catch {
             lastError = "Couldn't save your changes: \(error.localizedDescription)"
         }

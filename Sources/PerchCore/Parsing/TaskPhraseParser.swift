@@ -108,7 +108,10 @@ public enum TaskPhraseParser {
             return { _, _ in (nil, TimeOfDay(hour: h, minute: m)) }
         }
         each(#"(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)"#, .time) { g in
-            guard let h = Int(g[1] ?? ""), let m = Int(g[2] ?? "") else { return nil }
+            guard var h = Int(g[1] ?? ""), let m = Int(g[2] ?? "") else { return nil }
+            let hasAt = g[0]?.hasPrefix("at") == true
+            if !hasAt && h < 6 { return nil }               // "John 3:16" is a verse, not a time
+            if hasAt && (1...7).contains(h) { h += 12 }     // "at 3:15" means the afternoon, like "at 3"
             return { _, _ in (nil, TimeOfDay(hour: h, minute: m)) }
         }
         each(#"at\s+(\d{1,2})"#, .time, needsTail: { _ in true }) { g in

@@ -8,6 +8,8 @@ public struct PlannerFile: Sendable {
         case missing
         case recoveredFromBackup(PlannerData, corruptCopy: URL)
         case unrecoverable(corruptCopy: URL)
+        /// Unreadable and couldn't be moved aside: the caller must not save over it.
+        case unreadableInPlace
     }
 
     public let url: URL
@@ -46,7 +48,7 @@ public struct PlannerFile: Sendable {
         while fm.fileExists(atPath: corrupt.path) {
             corrupt = url.deletingLastPathComponent().appendingPathComponent("perch.corrupt-\(stamp)-\(n).json"); n += 1
         }
-        try? fm.moveItem(at: url, to: corrupt)
+        do { try fm.moveItem(at: url, to: corrupt) } catch { return .unreadableInPlace }
         if let data = try? Data(contentsOf: backupURL), let decoded = try? Self.decode(data) {
             return .recoveredFromBackup(decoded, corruptCopy: corrupt)
         }

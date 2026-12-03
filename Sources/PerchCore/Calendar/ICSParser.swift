@@ -61,7 +61,11 @@ public enum ICSParser {
                         out.append(ev)
                     }
                 } else {
-                    let ev = buildEvent(m, id: "\(uid)@\(iso(s))", start: s, end: s.addingTimeInterval(duration),
+                    // All-day: add whole calendar days, so a DST change doesn't shift the end by an hour.
+                    let end = start.isDateOnly
+                        ? Calendar.current.date(byAdding: .day, value: max(1, Int((duration / 86_400).rounded())), to: s) ?? s
+                        : s.addingTimeInterval(duration)
+                    let ev = buildEvent(m, id: "\(uid)@\(iso(s))", start: s, end: end,
                                         isAllDay: start.isDateOnly, calendarTitle: calendarTitle, sourceURL: sourceURL)
                     if overlaps(ev, window) { out.append(ev); count += 1 }
                 }

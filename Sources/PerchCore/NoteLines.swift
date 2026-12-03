@@ -30,8 +30,9 @@ extension PlannerStore {
         data.notes.first { $0.day == day }?.text ?? ""
     }
 
+    /// Debounced: typing doesn't rewrite the whole file on every keystroke. Call `flush()` before quitting.
     public func setNote(_ text: String, for day: DayKey) {
-        mutateData { d in
+        mutateDataDeferred { d in
             if let i = d.notes.firstIndex(where: { $0.day == day }) {
                 if text.isEmpty { d.notes.remove(at: i) } else {
                     d.notes[i].text = text
@@ -65,6 +66,7 @@ extension PlannerStore {
         let caret = NSRange(removal, in: text).location
         guard let task = addTask(title: title, day: day) else { return nil }
         setNote(newText, for: day)
+        flush()
         return (task, newText, min(caret, (newText as NSString).length))
     }
 }

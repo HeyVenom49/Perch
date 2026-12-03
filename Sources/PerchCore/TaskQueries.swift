@@ -51,13 +51,15 @@ public enum TaskQueries {
         !t.isDone && t.day.map { $0 < today } == true
     }
 
-    /// Trimmed single-line title, or nil if nothing is left.
+    public static let maxTitleLength = 500
+
+    /// Trimmed single-line title (capped at `maxTitleLength`), or nil if nothing is left.
     public static func normalizedTitle(_ s: String) -> String? {
         let joined = s.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return joined.isEmpty ? nil : joined
+        return joined.isEmpty ? nil : String(joined.prefix(maxTitleLength))
     }
 }
