@@ -3,10 +3,16 @@ import PerchCore
 
 /// UI wording for dates and times (sentence case, no "·" joins).
 public enum Format {
+    /// Formatters are expensive to create; keep one per format (formatting is thread-safe on macOS).
+    nonisolated(unsafe) private static var cache: [String: DateFormatter] = [:]
+    private static let lock = NSLock()
     static func formatter(_ format: String) -> DateFormatter {
+        lock.lock(); defer { lock.unlock() }
+        if let f = cache[format] { return f }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_GB")
         f.dateFormat = format
+        cache[format] = f
         return f
     }
 

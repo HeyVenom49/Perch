@@ -16,9 +16,6 @@ struct NotchRootView: View {
                 .fill(Ink.panel)
             if open {
                 PanelRoot()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                        if controller.place == .home { controller.homeHeight = h }
-                    }
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             } else if let ears = earsModel {
                 EarsView(model: ears, earWidth: NotchController.earWidth)

@@ -80,10 +80,18 @@ public struct PlayingView: View {
                 }
                 .padding(.bottom, 16)
                 if !model.focus.isActive {
-                    ChoiceRow(label: "Length", options: model.presets.map { "\($0)" } + ["Stopwatch"],
+                    // A custom length shows as its own choice; − / + step it by 5 minutes (1–180).
+                    let custom = model.presets.contains(model.selectedMinutes) ? [] : ["\(model.selectedMinutes)"]
+                    ChoiceRow(label: "Length", options: model.presets.map { "\($0)" } + custom + ["Stopwatch"],
                               selected: model.stopwatch ? "Stopwatch" : "\(model.selectedMinutes)") { o in
                         if o == "Stopwatch" { actions.pickStopwatch() } else if let m = Int(o) { actions.pickMinutes(m) }
                     }
+                    HStack(spacing: 12) {
+                        Text("").frame(width: 46)
+                        TextButton("−5 min") { actions.pickMinutes(max(1, model.selectedMinutes - 5)) }
+                        TextButton("+5 min") { actions.pickMinutes(min(180, model.selectedMinutes + 5)) }
+                    }
+                    .frame(height: 20)
                 }
                 ChoiceRow(label: "Sound", options: ["Off"] + model.sounds, selected: model.sound ?? "Off") { o in
                     actions.pickSound(o == "Off" ? nil : o)

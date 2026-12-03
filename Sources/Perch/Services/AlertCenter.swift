@@ -73,8 +73,7 @@ import PerchCore
             openedPanel = true
             openCountWhenOpened = controller.openCount
         } else {
-            controller.holdOpen()   // open by hover: don't let it close on leave while the card is showing
-            controller.navigate(to: .home)   // the alert strip lives on Home
+            controller.holdOpen()   // open by hover: don't let it close on leave while the alert is showing
         }
     }
 

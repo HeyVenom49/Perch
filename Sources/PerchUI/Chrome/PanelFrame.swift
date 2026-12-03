@@ -27,8 +27,7 @@ public struct PanelFrame<Content: View>: View {
                 if place == .home {
                     Text(date).ptype(.body).foregroundStyle(Ink.secondary).lineLimit(1)
                 } else {
-                    TextButton("Home", symbol: "chevron.left") { open(.home) }
-                        .keyboardShortcut(.cancelAction)
+                    TextButton("Home", symbol: "chevron.left") { open(.home) }   // Esc is handled by the app
                 }
                 Spacer(minLength: notchGap)
                 HStack(spacing: 16) {

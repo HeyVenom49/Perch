@@ -117,10 +117,12 @@ public struct HomeModel {
     public var today: [TaskRowModel]
     public var moreToday: Int
     public var alert: AlertModel?
+    /// "Plan my day" / "Wrap up" when the daily prompt is waiting (opens Today).
+    public var dayHint: String?
     public init(date: String, nowPlaying: NowPlayingModel?, artwork: NSImage?, focus: FocusModel, upNext: UpNextState,
-                today: [TaskRowModel], moreToday: Int, alert: AlertModel?) {
+                today: [TaskRowModel], moreToday: Int, alert: AlertModel?, dayHint: String? = nil) {
         self.date = date; self.nowPlaying = nowPlaying; self.artwork = artwork; self.focus = focus; self.upNext = upNext
-        self.today = today; self.moreToday = moreToday; self.alert = alert
+        self.today = today; self.moreToday = moreToday; self.alert = alert; self.dayHint = dayHint
     }
 }
 

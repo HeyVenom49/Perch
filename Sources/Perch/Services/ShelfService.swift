@@ -18,6 +18,16 @@ import PerchCore
 
     func url(of item: ShelfItem) -> URL { Shelf.currentURL(of: item) }
 
+    @ObservationIgnored private var icons: [String: NSImage] = [:]
+    /// Finder icon for an item, looked up once per path.
+    func icon(for item: ShelfItem) -> NSImage {
+        let path = url(of: item).path
+        if let i = icons[path] { return i }
+        let i = NSWorkspace.shared.icon(forFile: path)
+        icons[path] = i
+        return i
+    }
+
     var items: [ShelfItem] { shelf.items }
 
     func add(_ urls: [URL]) {

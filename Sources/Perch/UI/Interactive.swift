@@ -55,7 +55,6 @@ struct AddTaskField: View {
         // Arriving at Today with the keyboard (⌘2, "Add task" on Home, ⌥N): the cursor goes here.
         .onAppear {
             guard !inbox, controller.panel.isKeyWindow else { return }
-            controller.wantsTaskFocus = false
             DispatchQueue.main.async { focused = true }
         }
         .onChange(of: controller.openCount) { if !inbox && controller.panel.isKeyWindow { focused = true } }
@@ -90,6 +89,7 @@ struct TaskRowView: View {
     let task: TaskItem
     let today: DayKey
     @Environment(PlannerStore.self) private var store
+    @Environment(NotchController.self) private var controller
     @Environment(\.perchTextScale) private var scale
     @ViewState private var editing = false
     @ViewState private var editText = ""
@@ -137,6 +137,9 @@ struct TaskRowView: View {
         .popover(isPresented: $showTime, arrowEdge: .bottom) { timePopover }
         .popover(isPresented: $showLink, arrowEdge: .bottom) { linkPopover }
         .draggable(task.id.uuidString)
+        // While renaming, Esc cancels the rename instead of leaving the screen.
+        .onChange(of: editing) { _, now in controller.escCapture += now ? 1 : -1 }
+        .onDisappear { if editing { controller.escCapture -= 1 } }
         .dropDestination(for: String.self) { ids, _ in
             guard let s = ids.first, let id = UUID(uuidString: s), id != task.id else { return false }
             store.updateTask(id) { $0.day = task.day }   // dropping onto a row joins its day

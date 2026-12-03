@@ -18,17 +18,22 @@ public struct UpNextView: View {
             Text("Up next").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 10)
             switch model.access {
             case .notDetermined:
-                Message(text: "See your meetings for the next two weeks here, with a Join button and a heads-up before they start.") {
+                Message(text: "Show the meetings from your Mac's calendars here too, with a Join button and a heads-up before they start.") {
                     PillButton("Show my calendar", style: .prominent, action: actions.requestAccess)
                 }
-            case .denied where model.days.isEmpty:
+                .padding(.bottom, 14)
+            case .denied:
                 Message(text: "Calendar access is off. Turn it on in System Settings › Privacy & Security › Calendars.") {
                     PillButton("Open Privacy Settings", action: actions.openPrivacy)
                 }
-            default:
-                if model.days.isEmpty {
-                    Text("Nothing on your calendar for the next two weeks.").ptype(.body).foregroundStyle(Ink.secondary)
-                }
+                .padding(.bottom, 14)
+            case .granted:
+                EmptyView()
+            }
+            if model.days.isEmpty && model.access == .granted {
+                Text("Nothing on your calendar for the next two weeks.").ptype(.body).foregroundStyle(Ink.secondary)
+            }
+            if !model.days.isEmpty {
                 PScroll {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(model.days.enumerated()), id: \.offset) { _, day in

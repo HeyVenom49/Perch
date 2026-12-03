@@ -23,8 +23,8 @@ enum EarsContent: Equatable {
     var homeHeight: CGFloat = Place.home.height {
         didSet { if isOpen, place == .home, abs(homeHeight - oldValue) > 0.5 { layoutOpen() } }
     }
-    /// Set when "Add task" on Home should land in the Today field.
-    var wantsTaskFocus = false
+    /// Something in the panel wants Esc for itself (renaming a task).
+    @ObservationIgnored var escCapture = 0
     /// Opens the Settings window (set by the app delegate).
     @ObservationIgnored var openSettings: () -> Void = {}
     var openSize: CGSize { CGSize(width: 720, height: place == .home ? homeHeight : Place.today.height) }
@@ -133,13 +133,15 @@ enum EarsContent: Equatable {
     /// `takeFocus: false` shows the panel without taking the keyboard (used by alerts, so
     /// typing in another app is never hijacked). A click or ⌥N gives it focus.
     func open(takeFocus: Bool = true, place target: Place = .home) {
-        if isOpen { navigate(to: target) }
-        else { place = target }
+        let wasOpen = isOpen
+        if wasOpen { navigate(to: target) } else { place = target }
         closeWork?.cancel()
         hoverWork?.cancel()
         if takeFocus { stopHoverTracking() }   // a click or ⌥N means you want it to stay
-        screen = Self.screenUnderPointer() ?? Self.homeScreen()
-        layoutOpen()
+        if !wasOpen {   // already open: navigate(to:) handles the resize (with its shrink delay)
+            screen = Self.screenUnderPointer() ?? Self.homeScreen()
+            layoutOpen()
+        }
         withAnimation(Self.spring) { isOpen = true }   // must precede makeKey: canBecomeKey checks isOpen
         panel.orderFrontRegardless()
         if takeFocus {
@@ -181,7 +183,10 @@ enum EarsContent: Equatable {
     }
 
     private func releaseTextInput() {
+        // Switch the text system off for the field first, so macOS also removes its typing indicator.
+        if let editor = panel.firstResponder as? NSTextView { editor.inputContext?.deactivate() }
         panel.makeFirstResponder(nil)
+        NSTextInputContext.current?.discardMarkedText()
     }
 
     // MARK: Hover
@@ -308,7 +313,8 @@ enum EarsContent: Equatable {
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] event in
             guard let self, self.isOpen, event.keyCode == 53 else { return event } // Esc
-            // In a text field Esc belongs to the field first; otherwise: back to Home, then close.
+            // Esc goes to a popover/menu or a task being renamed first; otherwise: back to Home, then close.
+            if event.window !== self.panel || self.escCapture > 0 { return event }
             MainActor.assumeIsolated {
                 if self.place != .home { self.navigate(to: .home) } else { self.close() }
             }

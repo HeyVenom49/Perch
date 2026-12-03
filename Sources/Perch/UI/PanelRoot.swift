@@ -20,23 +20,23 @@ struct PanelRoot: View {
 
     var body: some View {
         let place = controller.place
-        PanelFrame(place: place, date: Format.homeDate(store.currentDate),
-                   height: place == .home ? nil : Place.today.height, notchGap: controller.notchWidth + 8,
-                   drawsBackground: false, open: { controller.navigate(to: $0) }, settings: { controller.openSettings() }) {
-            Group {
-                switch place {
-                case .home: HomeView(model: homeModel, actions: homeActions)
-                case .today: todayScreen
-                case .upNext: UpNextView(model: upNextModel, actions: upNextActions)
-                case .playing: playingScreen
-                case .notes: notesScreen
-                case .clips: clipsScreen
-                case .shelf: shelfScreen
-                case .insights: InsightsView(model: insightsModel)
+        // Times on screen (song position, "In 5 min", alert countdown) need a clock.
+        let tick: TimeInterval = (place == .home || place == .playing) ? 1 : (place == .upNext ? 30 : 60)
+        TimelineView(.periodic(from: .now, by: tick)) { ctx in
+            PanelFrame(place: place, date: Format.homeDate(ctx.date),
+                       height: place == .home ? nil : Place.today.height, notchGap: controller.notchWidth + 8,
+                       drawsBackground: false, open: { controller.navigate(to: $0) }, settings: { controller.openSettings() }) {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let error = store.lastError { NoticeStrip(text: error, dismiss: store.dismissError) }
+                    // Alerts show above whatever you're looking at; they never pull you away from typing.
+                    if let alert = alertModel(now: ctx.date) { AlertStrip(alert: alert, actions: homeActions) }
+                    screen(place, now: ctx.date)
+                }
+                // Home hugs its content: report the measured height (the panel adds the band and padding).
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                    if controller.place == .home { controller.homeHeight = h + 66 }
                 }
             }
-            .id(place)
-            .transition(.opacity)
         }
         .environment(\.perchTextScale, AppSettings.shared.panel.textScale)
         .background(shortcuts)
@@ -46,6 +46,20 @@ struct PanelRoot: View {
                     .padding(.horizontal, 12).frame(height: 26).background(.white, in: .capsule)
                     .padding(.bottom, 10).transition(.opacity)
             }
+        }
+        .onAppear { prompts.panelOpened() }   // daily Plan / Wrap up check on every open
+    }
+
+    @ViewBuilder private func screen(_ place: Place, now: Date) -> some View {
+        switch place {
+        case .home: HomeView(model: homeModel(now: now), actions: homeActions)
+        case .today: todayScreen
+        case .upNext: UpNextView(model: upNextModel(now: now), actions: upNextActions)
+        case .playing: playingScreen(now: now)
+        case .notes: notesScreen
+        case .clips: clipsScreen
+        case .shelf: shelfScreen
+        case .insights: InsightsView(model: insightsModel)
         }
     }
 
@@ -68,9 +82,8 @@ struct PanelRoot: View {
 
     // MARK: Shared pieces
 
-    private var nowPlayingModel: NowPlayingModel? {
+    private func nowPlayingModel(now: Date) -> NowPlayingModel? {
         guard let np = music.nowPlaying else { return nil }
-        let now = Date()
         let pos = np.position(at: now)
         let progress = (pos != nil && (np.duration ?? 0) > 0) ? pos! / np.duration! : nil
         return NowPlayingModel(title: np.title, artist: np.artist, album: np.album, source: np.app.displayName,
@@ -90,11 +103,15 @@ struct PanelRoot: View {
 
     // MARK: Home
 
-    private var homeModel: HomeModel {
-        let now = store.currentDate
+    private func homeModel(now: Date) -> HomeModel {
         let (rows, more) = TaskRowModel.todayPreview(store.data.tasks, today: store.today)
-        return HomeModel(date: Format.homeDate(now), nowPlaying: nowPlayingModel, artwork: music.artwork, focus: focusModel,
-                         upNext: upNextState(now: now), today: rows, moreToday: more, alert: alertModel)
+        let hint: String? = switch prompts.active {
+        case .plan: "Plan my day"
+        case .wrapUp: "Wrap up"
+        case nil: nil
+        }
+        return HomeModel(date: Format.homeDate(now), nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
+                         upNext: upNextState(now: now), today: rows, moreToday: more, alert: nil, dayHint: hint)
     }
 
     private func upNextState(now: Date) -> UpNextState {
@@ -113,10 +130,10 @@ struct PanelRoot: View {
         return .noneToday(tomorrow: first.map { "Tomorrow \(Format.timeRange($0.start, $0.end).prefix(5)), \($0.title)" })
     }
 
-    private var alertModel: AlertModel? {
+    private func alertModel(now: Date) -> AlertModel? {
         guard let a = alerts.current else { return nil }
         let time = a.subjectTime.formatted(date: .omitted, time: .shortened)
-        let mins = Int((a.subjectTime.timeIntervalSince(Date()) / 60).rounded(.up))
+        let mins = Int((a.subjectTime.timeIntervalSince(now) / 60).rounded(.up))
         let isMeeting: Bool, hasJoin: Bool
         switch a.kind {
         case .meeting(_, let url): isMeeting = true; hasJoin = url != nil
@@ -135,7 +152,7 @@ struct PanelRoot: View {
         a.openMusic = { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Music.app")) }
         a.join = { NSWorkspace.shared.open($0) }
         a.toggleTask = { id in store.setDone(id, !(store.data.tasks.first { $0.id == id }?.isDone ?? false)) }
-        a.addTask = { controller.wantsTaskFocus = true; controller.navigate(to: .today) }
+        a.addTask = { controller.navigate(to: .today) }
         a.pauseFocus = focus.pause
         a.resumeFocus = focus.resume
         a.stopFocus = focus.stop
@@ -196,10 +213,15 @@ struct PanelRoot: View {
                          },
                          today: today,
                          dropTask: { id, day in
-                             store.updateTask(id) { $0.day = day; if day == nil { $0.time = nil } }
+                             store.updateTask(id) { t in
+                                 // A carried-over task dropped on Today keeps its earlier day (it's already in Today).
+                                 if day == today, let d = t.day, d <= today { return }
+                                 t.day = day
+                                 if day == nil { t.time = nil }
+                             }
+                             store.move(id, before: nil)   // dropped on a column: goes to the end
                              return true
                          })
-        .onAppear { prompts.panelOpened() }
     }
 
     private var dayCard: DayCardModel? {
@@ -225,8 +247,7 @@ struct PanelRoot: View {
 
     // MARK: Up next
 
-    private var upNextModel: UpNextModel {
-        let now = Date()
+    private func upNextModel(now: Date) -> UpNextModel {
         let days = CalendarQueries.upcoming(calendar.events, now: now, days: CalendarService.windowDays).map {
             (heading: Format.dayHeading($0.day, today: store.today), events: $0.events.map { EventModel(event: $0, now: now) })
         }
@@ -235,7 +256,7 @@ struct PanelRoot: View {
         case .notDetermined: .notDetermined
         case .denied: .denied
         }
-        return UpNextModel(days: days, access: days.isEmpty || access != .granted ? (calendar.icsURLs.isEmpty ? access : .granted) : .granted)
+        return UpNextModel(days: days, access: access)   // the access prompt shows alongside events from calendar links
     }
 
     private var upNextActions: UpNextActions {
@@ -248,9 +269,9 @@ struct PanelRoot: View {
 
     // MARK: Playing
 
-    private var playingScreen: some View {
+    private func playingScreen(now: Date) -> some View {
         @Bindable var focus = focus
-        let model = PlayingModel(nowPlaying: nowPlayingModel, artwork: music.artwork, focus: focusModel,
+        let model = PlayingModel(nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
                                  selectedMinutes: focus.selectedMinutes, stopwatch: focus.stopwatchMode,
                                  sound: focus.sound?.label, sounds: NoiseGenerator.Sound.allCases.map(\.label))
         var a = PlayingActions()
@@ -279,14 +300,21 @@ struct PanelRoot: View {
             (d.string, d == today ? "Today" : d == today.adding(days: -1) ? "Yesterday" : Format.dayHeading(d, today: today))
         }
         let editable = controller.hasKeyboard || controller.hadKeyboardThisOpen
+        let note = store.note(for: day)
         let editor: AnyView = editable
-            ? AnyView(NoteTextView(text: Binding(get: { store.note(for: day) }, set: { store.setNote($0, for: day) }),
+            ? AnyView(ZStack(alignment: .topLeading) {
+                NoteTextView(text: Binding(get: { store.note(for: day) }, set: { store.setNote($0, for: day) }),
                                    fontSize: 13 * AppSettings.shared.panel.textScale, focusToken: controller.openCount,
                                    onCommandReturn: { caret in
                                        guard let r = store.convertNoteLine(atUTF16Offset: caret, day: day) else { return nil }
                                        flash(day == today ? "Added to Today" : "Added to \(Format.dayHeading(day, today: today))")
                                        return (r.newText, r.newCaret)
-                                   }).id(day))
+                                   }).id(day)
+                if note.isEmpty {
+                    Text("Write anything. ⌘↩ turns a line into a task.").ptype(.body).foregroundStyle(Ink.tertiary)
+                        .padding(.leading, 9).padding(.top, 6).allowsHitTesting(false)
+                }
+            })
             : AnyView(NoteText(store.note(for: day)).contentShape(.rect).onTapGesture { controller.panel.makeKey() })
         return NotesView(model: NotesModel(days: items, selected: day.string),
                          select: { id in let d = DayKey(string: id); notesDay = (d == today) ? nil : d },
@@ -320,7 +348,7 @@ struct PanelRoot: View {
         let items = shelf.items
         let online = items.filter { !$0.isOnMissingVolume }
         let models = items.map { i in
-            ShelfItemModel(id: i.id, name: i.name, icon: NSWorkspace.shared.icon(forFile: shelf.url(of: i).path), offline: i.isOnMissingVolume)
+            ShelfItemModel(id: i.id, name: i.name, icon: shelf.icon(for: i), offline: i.isOnMissingVolume)
         }
         return ShelfView(items: models, message: shelf.message, airDrop: { shelf.airDrop(online) }, clear: shelf.clear,
                          dragAll: AnyView(DragOutView(urls: online.map(shelf.url(of:)),

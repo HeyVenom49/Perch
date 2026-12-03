@@ -29,13 +29,13 @@ public struct HomeView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let alert = model.alert { AlertStrip(alert: alert, actions: actions) }
+            if let alert = model.alert { AlertStrip(alert: alert, actions: actions) }   // snapshots; the app shows it above every place
             HStack(alignment: .top, spacing: 0) {
                 PlayingColumn(model: model, actions: actions).frame(width: 214, alignment: .topLeading)
                 ColumnDivider(height: 120)
                 UpNextColumn(state: model.upNext, actions: actions).frame(width: 150, alignment: .topLeading)
                 ColumnDivider(height: 120)
-                TodayColumn(rows: model.today, more: model.moreToday, actions: actions)
+                TodayColumn(rows: model.today, more: model.moreToday, dayHint: model.dayHint, actions: actions)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
@@ -169,7 +169,9 @@ struct UpNextColumn: View {
 struct TodayColumn: View {
     let rows: [TaskRowModel]
     let more: Int
+    let dayHint: String?
     let actions: HomeActions
+    private var hintSymbol: String { dayHint?.hasPrefix("Wrap") == true ? "moon" : "sun.horizon" }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Today") { actions.open(.today) }.padding(.bottom, 4)
@@ -177,6 +179,7 @@ struct TodayColumn: View {
                 Text("Nothing left today").ptype(.body).foregroundStyle(Ink.secondary).frame(height: 26)
             }
             ForEach(rows) { r in TaskLine(r) { actions.toggleTask(r.id) } }
+            if let hint = dayHint { TextButton(hint, symbol: hintSymbol) { actions.open(.today) } }
             Button(action: actions.addTask) { PlaceholderRow(symbol: "plus", text: "Add task").contentShape(.rect) }
                 .buttonStyle(.plain)
             if more > 0 { TextButton("\(more) more") { actions.open(.today) } }
@@ -184,10 +187,12 @@ struct TodayColumn: View {
     }
 }
 
-struct AlertStrip: View {
+/// Meeting / task alert shown at the top of whatever place is open.
+public struct AlertStrip: View {
     let alert: AlertModel
     let actions: HomeActions
-    var body: some View {
+    public init(alert: AlertModel, actions: HomeActions) { self.alert = alert; self.actions = actions }
+    public var body: some View {
         HStack(spacing: 12) {
             Image(systemName: alert.isMeeting ? "video.fill" : "bell.fill")
                 .font(.system(size: 13)).foregroundStyle(Ink.live)
@@ -220,5 +225,22 @@ public extension Color {
         s.removeFirst()
         guard let v = UInt32(s, radix: 16) else { return nil }
         self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+}
+
+/// A problem the person must know about (data can't be saved…), with Dismiss.
+public struct NoticeStrip: View {
+    let text: String
+    let dismiss: () -> Void
+    public init(text: String, dismiss: @escaping () -> Void) { self.text = text; self.dismiss = dismiss }
+    public var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Ink.live)
+            Text(text).ptype(.meta).foregroundStyle(Ink.primary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            TextButton("Dismiss", action: dismiss)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(Ink.fill, in: .rect(cornerRadius: 12, style: .continuous))
     }
 }

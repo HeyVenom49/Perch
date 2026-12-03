@@ -85,7 +85,10 @@ public struct TodayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(.rect)
-            .dropDestination(for: String.self) { ids, _ in model.isWeek ? false : drop(ids, to: today) }
+            .dropDestination(for: String.self) { ids, _ in
+                guard !model.isWeek else { return false }
+                return drop(ids, to: today)
+            }
 
             ColumnDivider()
 
@@ -143,6 +146,9 @@ struct DayCard: View {
             Text(card.message).ptype(.meta).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(card.lines.prefix(4).enumerated()), id: \.offset) { _, l in
                 Text(l).ptype(.meta).monospacedDigit().foregroundStyle(Ink.primary).lineLimit(1)
+            }
+            if card.lines.count > 4 {
+                Text("and \(card.lines.count - 4) more").ptype(.meta).foregroundStyle(Ink.tertiary)
             }
             HStack(spacing: 8) {
                 Spacer()
