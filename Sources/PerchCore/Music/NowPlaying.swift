@@ -16,6 +16,12 @@ public struct NowPlaying: Equatable, Sendable {
     public var position: TimeInterval?
     public var positionAt: Date?
 
+    public init(app: PlayerApp, title: String, artist: String, album: String, isPlaying: Bool,
+                duration: TimeInterval? = nil, position: TimeInterval? = nil, positionAt: Date? = nil) {
+        self.app = app; self.title = title; self.artist = artist; self.album = album; self.isPlaying = isPlaying
+        self.duration = duration; self.position = position; self.positionAt = positionAt
+    }
+
     /// Current position, advanced by wall time while playing and clamped to the duration.
     public func position(at date: Date) -> TimeInterval? {
         guard let position else { return nil }

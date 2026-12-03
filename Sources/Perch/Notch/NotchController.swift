@@ -5,12 +5,17 @@ import PerchCore
 enum EarsContent: Equatable {
     case none
     case focus(text: String, paused: Bool)
+    case music
 }
 
 /// Owns the notch panel: where it sits, whether it's open, and what shows beside the notch.
 @MainActor @Observable final class NotchController {
     private(set) var isOpen = false
-    var ears: EarsContent = .none { didSet { if oldValue != ears, !isOpen { layoutClosed() } } }
+    private(set) var ears: EarsContent = .none { didSet { if oldValue != ears, !isOpen { layoutClosed() } } }
+    /// The focus timer wins over music.
+    var focusEars: EarsContent = .none { didSet { updateEars() } }
+    var musicPlaying = false { didSet { updateEars() } }
+    private func updateEars() { ears = focusEars != .none ? focusEars : (musicPlaying ? .music : .none) }
     var openSize = CGSize(width: 640, height: 380) { didSet { if isOpen { layoutOpen() } } }
     /// Size of the closed black shape (notch plus ears).
     private(set) var closedSize = CGSize(width: 200, height: 32)

@@ -38,7 +38,7 @@ struct PanelContent: View {
                 case .focus: FocusView()
                 case .calendar: CalendarView()
                 case .clips: ClipsView()
-                case .music: Text("Music").foregroundStyle(Theme.secondary)
+                case .music: MusicView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

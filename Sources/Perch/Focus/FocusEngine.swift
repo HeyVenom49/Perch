@@ -86,7 +86,7 @@ import PerchCore
         timer = nil
         ticker?.invalidate(); ticker = nil
         player.stop()
-        controller.ears = .none
+        controller.focusEars = .none
     }
 
     private func startTicking() {
@@ -125,9 +125,9 @@ import PerchCore
     }
 
     private func updateEars() {
-        guard let timer else { controller.ears = .none; return }
+        guard let timer else { controller.focusEars = .none; return }
         let text = timer.phase == .finished ? "Done" : Self.format(displaySeconds)
-        controller.ears = .focus(text: text, paused: timer.phase == .paused)
+        controller.focusEars = .focus(text: text, paused: timer.phase == .paused)
     }
 
     static func format(_ seconds: TimeInterval) -> String {

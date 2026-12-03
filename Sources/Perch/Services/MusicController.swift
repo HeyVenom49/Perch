@@ -1,0 +1,141 @@
+import AppKit
+import PerchCore
+
+/// Now playing for Apple Music and Spotify. Track changes arrive as distributed notifications;
+/// AppleScript is used only for controls, artwork and position, and only when the player is running.
+@MainActor @Observable final class MusicController {
+    private(set) var nowPlaying: NowPlaying?
+    private(set) var artwork: NSImage?
+    /// Called when play state changes so the notch ears can update.
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    @ObservationIgnored private let scriptQueue = DispatchQueue(label: "perch.applescript")
+
+    static let notifications: [(PlayerApp, String)] = [
+        (.music, "com.apple.Music.playerInfo"),
+        (.spotify, "com.spotify.client.PlaybackStateChanged"),
+    ]
+
+    init() {
+        let dnc = DistributedNotificationCenter.default()
+        for (app, name) in Self.notifications {
+            dnc.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] note in
+                // Parse here so only a Sendable value crosses into the main actor.
+                let parsed = NowPlayingParser.parse(app: app, userInfo: (note.userInfo as? [String: Any]) ?? [:], now: Date())
+                MainActor.assumeIsolated { self?.handle(app: app, parsed: parsed) }
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
+                                                          object: nil, queue: .main) { [weak self] note in
+            let bundle = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+            MainActor.assumeIsolated {
+                guard let self, let np = self.nowPlaying, np.app.rawValue == bundle else { return }
+                self.nowPlaying = nil
+                self.artwork = nil
+                self.onChange?()
+            }
+        }
+        // If a player is already running at launch, ask it once what's playing.
+        for app in PlayerApp.allCases where Self.isRunning(app) { queryState(app) }
+    }
+
+    static func isRunning(_ app: PlayerApp) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: app.rawValue).isEmpty
+    }
+
+    private func handle(app: PlayerApp, parsed: NowPlaying?) {
+        let previous = nowPlaying
+        guard var np = parsed else {
+            if previous?.app == app { nowPlaying = nil; artwork = nil; onChange?() }
+            return
+        }
+        if np.position == nil, previous?.isSameTrack(as: np) == true, let p = previous?.position(at: Date()) {
+            np.setPosition(p, at: Date())
+        }
+        let trackChanged = !np.isSameTrack(as: previous)
+        nowPlaying = np
+        if trackChanged { artwork = nil; fetchArtwork(app) }
+        if np.position == nil || app == .music { refreshPosition() }
+        onChange?()
+    }
+
+    // MARK: Controls
+
+    func playPause() { command("playpause") }
+    func next() { command("next track") }
+    func previous() { command("previous track") }
+
+    func seek(to seconds: TimeInterval) {
+        guard let app = nowPlaying?.app else { return }
+        nowPlaying?.setPosition(seconds, at: Date())
+        run(app, "set player position to \(Int(seconds))") { _ in }
+    }
+
+    func refreshPosition() {
+        guard let app = nowPlaying?.app else { return }
+        run(app, "get player position") { [weak self] d in
+            guard let d, let self, self.nowPlaying?.app == app else { return }
+            self.nowPlaying?.setPosition(d.doubleValue, at: Date())
+        }
+    }
+
+    private func command(_ verb: String) {
+        guard let app = nowPlaying?.app ?? PlayerApp.allCases.first(where: Self.isRunning) else { return }
+        run(app, verb) { _ in }
+    }
+
+    private func queryState(_ app: PlayerApp) {
+        let script = """
+        if player state is stopped then return ""
+        set t to current track
+        return {name of t, artist of t, album of t, (player state as string), duration of t, player position}
+        """
+        run(app, script) { [weak self] d in
+            guard let self, let d, d.numberOfItems >= 6 else { return }
+            let name = d.atIndex(1)?.stringValue ?? ""
+            guard !name.isEmpty, self.nowPlaying == nil else { return }
+            let durationRaw = d.atIndex(5)?.doubleValue ?? 0
+            var np = NowPlaying(app: app, title: name, artist: d.atIndex(2)?.stringValue ?? "",
+                                album: d.atIndex(3)?.stringValue ?? "",
+                                isPlaying: d.atIndex(4)?.stringValue == "playing",
+                                duration: app == .spotify ? durationRaw / 1000 : durationRaw)
+            np.setPosition(d.atIndex(6)?.doubleValue ?? 0, at: Date())
+            self.nowPlaying = np
+            self.fetchArtwork(app)
+            self.onChange?()
+        }
+    }
+
+    private func fetchArtwork(_ app: PlayerApp) {
+        switch app {
+        case .music:
+            run(app, "if (count of artworks of current track) > 0 then return data of artwork 1 of current track") { [weak self] d in
+                guard let self, let data = d?.data, self.nowPlaying?.app == .music else { return }
+                self.artwork = NSImage(data: data)
+            }
+        case .spotify:
+            run(app, "return artwork url of current track") { [weak self] d in
+                guard let s = d?.stringValue, let url = URL(string: s) else { return }
+                Task { @MainActor [weak self] in
+                    guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+                    if self?.nowPlaying?.app == .spotify { self?.artwork = NSImage(data: data) }
+                }
+            }
+        }
+    }
+
+    /// Runs `tell application … <body>` on a background queue; never launches a player that isn't running.
+    private func run(_ app: PlayerApp, _ body: String, completion: @escaping @MainActor (NSAppleEventDescriptor?) -> Void) {
+        guard Self.isRunning(app) else { completion(nil); return }
+        let source = "tell application id \"\(app.rawValue)\"\n\(body)\nend tell"
+        scriptQueue.async {
+            var error: NSDictionary?
+            let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
+            if let error { NSLog("Perch AppleScript (\(app.rawValue)): \(error)") }
+            let sendable = SendableDescriptor(value: result)
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(sendable.value) } }
+        }
+    }
+}
+
+private struct SendableDescriptor: @unchecked Sendable { let value: NSAppleEventDescriptor? }

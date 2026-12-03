@@ -27,8 +27,10 @@ struct NotchRootView: View {
         .contentShape(NotchShape(topRadius: 6, bottomRadius: 10))
         .onTapGesture {
             guard !open else { return }
-            if controller.ears != .none {   // tapping the timer ears opens the Focus tab
-                UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey)
+            switch controller.ears {        // tapping the ears opens the matching tab
+            case .focus: UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey)
+            case .music: UserDefaults.standard.set(PanelTab.music.rawValue, forKey: PanelTab.defaultsKey)
+            case .none: break
             }
             controller.open()
         }
