@@ -1,0 +1,14 @@
+import Foundation
+
+MainActor.assumeIsolated {
+    runSmokeChecks()
+
+    if Harness.failures.isEmpty {
+        print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")
+        exit(0)
+    } else {
+        Harness.failures.forEach { print($0) }
+        print("\(Harness.failures.count) FAILED of \(Harness.expectations) expectations")
+        exit(1)
+    }
+}
