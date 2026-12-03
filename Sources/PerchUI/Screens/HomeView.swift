@@ -13,6 +13,7 @@ public struct HomeActions {
     public var pauseFocus: () -> Void = {}
     public var resumeFocus: () -> Void = {}
     public var stopFocus: () -> Void = {}
+    public var startFocus: () -> Void = {}
     public var alertPrimary: () -> Void = {}
     public var alertSnooze: () -> Void = {}
     public var alertDismiss: () -> Void = {}
@@ -47,7 +48,7 @@ struct PlayingColumn: View {
     let actions: HomeActions
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("Playing") { actions.open(.playing) }
+            SectionTitle(Place.playing.title) { actions.open(.playing) }
             if model.focus.isActive {
                 FocusBlock(focus: model.focus, actions: actions)
                 if let np = model.nowPlaying {
@@ -87,6 +88,16 @@ struct PlayingColumn: View {
             } else {
                 Text("Nothing playing").ptype(.body).foregroundStyle(Ink.secondary)
                 TextButton("Open Music", action: actions.openMusic)
+            }
+            if !model.focus.isActive {
+                // Always one click from a focus session.
+                HStack(spacing: 8) {
+                    Image(systemName: "timer").font(.system(size: 12)).foregroundStyle(Ink.secondary)
+                    Text("Focus \(model.focus.idleLabel)").ptype(.meta).foregroundStyle(Ink.secondary)
+                    Spacer(minLength: 4)
+                    PillButton("Start", symbol: "play.fill", action: actions.startFocus)
+                }
+                .padding(.top, 2)
             }
         }
     }

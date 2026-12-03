@@ -98,7 +98,8 @@ struct PanelRoot: View {
                                      : (focus.stopwatchMode ? "00:00" : FocusEngine.format(TimeInterval(focus.selectedMinutes * 60)))
         return FocusModel(display: display, isActive: focus.isActive, isRunning: focus.isRunning, isPaused: focus.isPaused,
                           isFinished: focus.isFinished, isStopwatch: isStopwatch,
-                          lastMinute: focus.isRunning && !isStopwatch && focus.displaySeconds < 60)
+                          lastMinute: focus.isRunning && !isStopwatch && focus.displaySeconds < 60,
+                          idleLabel: focus.stopwatchMode ? "stopwatch" : "\(focus.selectedMinutes) min")
     }
 
     // MARK: Home
@@ -156,6 +157,7 @@ struct PanelRoot: View {
         a.pauseFocus = focus.pause
         a.resumeFocus = focus.resume
         a.stopFocus = focus.stop
+        a.startFocus = { focus.start(focus.stopwatchMode ? .stopwatch() : .countdown(minutes: focus.selectedMinutes)) }
         a.alertPrimary = {
             if case .task = alerts.current?.kind { alerts.markDone() } else { alerts.join() }
         }

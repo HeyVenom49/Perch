@@ -8,7 +8,7 @@ public enum Place: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .home: "Home"; case .today: "Today"; case .upNext: "Up next"; case .playing: "Playing"
+        case .home: "Home"; case .today: "Today"; case .upNext: "Up next"; case .playing: "Music & Focus"
         case .notes: "Notes"; case .clips: "Clips"; case .shelf: "Shelf"; case .insights: "Insights"
         }
     }
@@ -83,10 +83,12 @@ public struct FocusModel: Equatable, Sendable {
     public var isFinished: Bool
     public var isStopwatch: Bool
     public var lastMinute: Bool
+    /// What a new session would be ("25 min", "Stopwatch"), shown on Home when no timer runs.
+    public var idleLabel: String
     public init(display: String, isActive: Bool = false, isRunning: Bool = false, isPaused: Bool = false,
-                isFinished: Bool = false, isStopwatch: Bool = false, lastMinute: Bool = false) {
+                isFinished: Bool = false, isStopwatch: Bool = false, lastMinute: Bool = false, idleLabel: String = "25 min") {
         self.display = display; self.isActive = isActive; self.isRunning = isRunning; self.isPaused = isPaused
-        self.isFinished = isFinished; self.isStopwatch = isStopwatch; self.lastMinute = lastMinute
+        self.isFinished = isFinished; self.isStopwatch = isStopwatch; self.lastMinute = lastMinute; self.idleLabel = idleLabel
     }
 }
 

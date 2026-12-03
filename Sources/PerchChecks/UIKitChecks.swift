@@ -40,6 +40,8 @@ import PerchCore
         expect(Place.from(tab: "bogus") == nil, "unknown")
         expectEqual(Place.allCases.map(\.shortcut), [1, 2, 3, 4, 5, 6, 7, 8])
         expectEqual(Place.home.height, 205); expectEqual(Place.notes.height, 380)
+        expectEqual(Place.playing.title, "Music & Focus")
+        expectEqual(FocusModel(display: "25:00", idleLabel: "25 min").idleLabel, "25 min")
     }
     suite("task and event rows") {
         let today = DayKey(string: "2026-12-04")!
