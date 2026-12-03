@@ -18,6 +18,7 @@ import CoreSpotlight
     private var reminders: RemindersSync!
     private var commands: CommandRunner!
     private var spotlight: SpotlightIndexer!
+    private var externalNotches: ExternalNotches!
     /// URLs that arrive before launch finishes (Perch opened by a link).
     private var pendingURLs: [URL] = []
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
@@ -64,6 +65,7 @@ import CoreSpotlight
         buildStatusItem()
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
+        externalNotches = ExternalNotches(controller: notch)
         pendingURLs.forEach { commands.handle($0) }
         pendingURLs.removeAll()
     }
