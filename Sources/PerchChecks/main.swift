@@ -5,6 +5,7 @@ MainActor.assumeIsolated {
     runPersistenceChecks()
     runTaskChecks()
     runNoteChecks()
+    runFocusChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")
