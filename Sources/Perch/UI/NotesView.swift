@@ -31,6 +31,7 @@ struct NotesView: View {
             .frame(width: 130)
 
             ZStack(alignment: .bottomTrailing) {
+                if controller.hasKeyboard {
                 NoteTextView(
                     text: Binding(get: { store.note(for: day) }, set: { store.setNote($0, for: day) }),
                     fontSize: Theme.s(13),
@@ -44,6 +45,19 @@ struct NotesView: View {
                 .id(day)
                 .padding(6)
                 .background(Theme.surface, in: .rect(cornerRadius: 10))
+                } else {
+                    // Hover is for glancing: show the note as text; clicking in brings the editor.
+                    ScrollView {
+                        Text(store.note(for: day))
+                            .font(.system(size: Theme.s(13))).foregroundStyle(Theme.text)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .padding(10)
+                    }
+                    .scrollIndicators(.never)
+                    .background(Theme.surface, in: .rect(cornerRadius: 10))
+                    .contentShape(.rect)
+                    .onTapGesture { controller.panel.makeKey() }
+                }
 
                 if let toast {
                     Text(toast).font(.system(size: Theme.s(11), weight: .semibold)).foregroundStyle(.black)

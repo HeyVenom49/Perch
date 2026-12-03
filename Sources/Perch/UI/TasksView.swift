@@ -41,7 +41,8 @@ struct TasksView: View {
                 }
             }
         }
-        .onAppear { focusedColumn = mode == "week" ? "Inbox" : "Today"; prompts.panelOpened() }
+        // Only put the cursor in a field when the panel has the keyboard (click / ⌥N), never on hover.
+        .onAppear { if controller.panel.isKeyWindow { focusedColumn = mode == "week" ? "Inbox" : "Today" }; prompts.panelOpened() }
         .onChange(of: controller.openCount) { focusedColumn = mode == "week" ? "Inbox" : "Today"; prompts.panelOpened() }
     }
 }

@@ -40,6 +40,7 @@ import PerchCore
                     .help("Open Perch")
             ))
             host.sizingOptions = []
+            host.onPointerEntered = { controller.pointerEntered() }
             panel.contentView = host
             panel.setFrame(rect, display: true)
             panel.orderFrontRegardless()

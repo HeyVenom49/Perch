@@ -11,6 +11,7 @@ struct SettingsView: View {
     let reminders: RemindersSync
     let spotlight: SpotlightIndexer
     let externalNotches: ExternalNotches
+    let notch: NotchController
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -36,6 +37,8 @@ struct SettingsView: View {
                     .onChange(of: launchAtLogin) { _, on in setLogin(on) }
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
                 LabeledContent("Shortcut", value: "⌥N")
+                Toggle("Open when the pointer rests on the notch",
+                       isOn: Binding(get: { notch.hoverEnabled }, set: { notch.hoverEnabled = $0 }))
             }
             Section("Alerts") {
                 Stepper(value: Binding(get: { alerts.leadMinutes }, set: { alerts.leadMinutes = $0 }), in: 0...15) {

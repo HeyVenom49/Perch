@@ -32,7 +32,7 @@ struct NoteTextView: NSViewRepresentable {
             tv.setSelectedRange(NSRange(location: r.caret, length: 0))
             context.coordinator.parent.text = r.newText
         }
-        DispatchQueue.main.async { tv.window?.makeFirstResponder(tv) }
+        DispatchQueue.main.async { if tv.window?.isKeyWindow == true { tv.window?.makeFirstResponder(tv) } }
         return scroll
     }
 

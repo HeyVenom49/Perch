@@ -23,8 +23,14 @@ enum EarsContent: Equatable {
     private(set) var shapeOffsetX: CGFloat = 0
     /// Bumped on every open so views can grab focus.
     private(set) var openCount = 0
-    /// Called when the user clicks an ear.
-    var onEarTap: (() -> Void)?
+    /// Whether the panel has the keyboard (you clicked in or used ⌥N). False while only hovering.
+    private(set) var hasKeyboard = false
+    /// Open when the pointer rests on the notch (Settings).
+    var hoverEnabled = UserDefaults.standard.object(forKey: "hover.enabled") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(hoverEnabled, forKey: "hover.enabled") }
+    }
+    static let hoverDelay: TimeInterval = 0.25
+    static let leaveDelay: TimeInterval = 0.4
 
     static let earWidth: CGFloat = 80
 
@@ -33,11 +39,24 @@ enum EarsContent: Equatable {
     @ObservationIgnored private var notch: CGRect = .zero
     @ObservationIgnored private var monitors: [Any] = []
     @ObservationIgnored private var closeWork: DispatchWorkItem?
+    @ObservationIgnored private var hoverWork: DispatchWorkItem?
+    @ObservationIgnored private var leaveTimer: Timer?
+    @ObservationIgnored private var outsideSince: Date?
+    /// True while the panel is open only because the pointer is over it.
+    @ObservationIgnored private var openedByHover = false
+    /// After a close with the pointer still on the notch, wait until it leaves before hover can reopen.
+    @ObservationIgnored private var hoverSuppressedUntilLeave = false
 
     init<Content: View>(@ViewBuilder content: (NotchController) -> Content) {
         panel.allowsKey = { [weak self] in self?.isOpen ?? false }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: panel, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.hasKeyboard = self?.panel.isKeyWindow ?? false }
+            }
+        }
         let host = FirstMouseHostingView(rootView: AnyView(content(self)))
         host.sizingOptions = []
+        host.onPointerEntered = { [weak self] in self?.pointerEntered() }
         panel.contentView = host
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -56,6 +75,8 @@ enum EarsContent: Equatable {
     /// typing in another app is never hijacked). A click or ⌥N gives it focus.
     func open(takeFocus: Bool = true) {
         closeWork?.cancel()
+        hoverWork?.cancel()
+        if takeFocus { stopHoverTracking() }   // a click or ⌥N means you want it to stay
         screen = Self.screenUnderPointer() ?? Self.homeScreen()
         layoutOpen()
         withAnimation(Theme.spring) { isOpen = true }   // must precede makeKey: canBecomeKey checks isOpen
@@ -63,12 +84,26 @@ enum EarsContent: Equatable {
         if takeFocus {
             panel.makeKey()
             openCount += 1
+        } else {
+            // Opened by hover or an alert: no text field may hold input, or macOS shows (and leaves
+            // behind) its text-input helper window. SwiftUI assigns a first responder as content
+            // appears, so clear it now and again once the content has loaded.
+            releaseTextInput()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                MainActor.assumeIsolated { if self?.panel.isKeyWindow == false { self?.releaseTextInput() } }
+            }
         }
         installMonitors()
     }
 
     func close() {
         guard isOpen else { return }
+        stopHoverTracking()
+        releaseTextInput()
+        if NSMouseInRect(NSEvent.mouseLocation, notch.insetBy(dx: -4, dy: -4), false) {
+            hoverSuppressedUntilLeave = true
+            startSuppressionWatch()
+        }
         removeMonitors()
         withAnimation(Theme.spring) { isOpen = false }
         panel.resignKey()
@@ -81,6 +116,79 @@ enum EarsContent: Equatable {
         }
         closeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+    }
+
+    private func releaseTextInput() {
+        panel.makeFirstResponder(nil)
+    }
+
+    // MARK: Hover
+
+    /// The pointer reached the notch (or an ear, or another display's notch): open after a short rest.
+    func pointerEntered() {
+        guard hoverEnabled, !isOpen, !hoverSuppressedUntilLeave else { return }   // suppression clears in its own watch
+        hoverWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.isOpen, self.pointerIsOverNotchArea() else { return }
+                if case .music = self.ears { UserDefaults.standard.set(PanelTab.music.rawValue, forKey: PanelTab.defaultsKey) }
+                if case .focus = self.ears { UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey) }
+                self.open(takeFocus: false)
+                self.startHoverTracking()
+            }
+        }
+        hoverWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hoverDelay, execute: work)
+    }
+
+    /// Hover target: the closed notch (with ears) on this screen, or any other display's notch strip.
+    private func pointerIsOverNotchArea() -> Bool {
+        let p = NSEvent.mouseLocation
+        if NSMouseInRect(p, panel.frame, false) { return true }
+        // Another display's virtual notch: the strip it occupies at the top centre.
+        guard let s = NSScreen.screens.first(where: { NSMouseInRect(p, $0.frame, false) }),
+              !NSMouseInRect(panel.frame.origin, s.frame, false) else { return false }
+        let menuBar = max(24, s.frame.maxY - s.visibleFrame.maxY)
+        return p.y >= s.frame.maxY - menuBar && abs(p.x - s.frame.midX) <= NotchGeometry.virtualNotchWidth / 2
+    }
+
+    /// While open by hover: close once the pointer has been outside for `leaveDelay`, unless you
+    /// clicked into the panel (it became key) or a button is held (e.g. dragging a clip out).
+    private func startHoverTracking() {
+        openedByHover = true
+        outsideSince = nil
+        leaveTimer?.invalidate()
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkHover() } }
+        RunLoop.main.add(t, forMode: .common)
+        leaveTimer = t
+    }
+
+    private func checkHover() {
+        guard isOpen, openedByHover else { stopHoverTracking(); return }
+        if panel.isKeyWindow { stopHoverTracking(); return }   // you clicked in: it stays like a normal open
+        if panel.firstResponder is NSText { releaseTextInput() }  // no text input until you click in
+        let inside = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: -6, dy: -6), false)
+        if inside || NSEvent.pressedMouseButtons != 0 { outsideSince = nil; return }
+        if outsideSince == nil { outsideSince = Date(); return }
+        if Date().timeIntervalSince(outsideSince!) >= Self.leaveDelay { close() }
+    }
+
+    private func stopHoverTracking() {
+        openedByHover = false
+        leaveTimer?.invalidate()
+        leaveTimer = nil
+        outsideSince = nil
+    }
+
+    /// Clears the post-close suppression once the pointer has moved off the notch.
+    private func startSuppressionWatch() {
+        guard hoverSuppressedUntilLeave else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.pointerIsOverNotchArea() { self.startSuppressionWatch() } else { self.hoverSuppressedUntilLeave = false }
+            }
+        }
     }
 
     // MARK: Layout

@@ -65,7 +65,8 @@ import CoreSpotlight
         externalNotches = ExternalNotches(controller: notch)
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                   reminders: reminders, spotlight: spotlight,
-                                                  externalNotches: externalNotches) { [weak self] in self?.notch.open() }
+                                                  externalNotches: externalNotches,
+                                                  notch: notch) { [weak self] in self?.notch.open() }
         buildStatusItem()
         installEditMenu()
         observePanelForNoteFlush()
