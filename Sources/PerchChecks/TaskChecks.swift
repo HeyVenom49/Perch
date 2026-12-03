@@ -105,3 +105,32 @@ import PerchCore
         expectEqual(PlannerFile(url: out).load(), .loaded(store.data))
     }
 }
+
+@MainActor func runUpdatedAtChecks() {
+    suite("old task JSON without updatedAt decodes") {
+        let json = #"{"id":"6B8D6D8E-2D3B-4C1A-9C77-1A2B3C4D5E6F","title":"old","isDone":false,"createdAt":1000,"order":1,"attachments":[]}"#
+        let d = JSONDecoder(); d.dateDecodingStrategy = .secondsSince1970
+        let t = try d.decode(TaskItem.self, from: Data(json.utf8))
+        expect(t.updatedAt == nil, "nil")
+    }
+    suite("mutations stamp updatedAt") {
+        let clock = TestClock("2026-12-03 10:00")
+        let store = makeStore(clock)
+        let t = store.addTask(title: "x", day: store.today)!
+        expectEqual(t.updatedAt, clock.now)
+        clock.set("2026-12-03 11:00")
+        store.updateTask(t.id) { $0.title = "y" }
+        expectEqual(store.data.tasks[0].updatedAt, clock.now)
+        clock.set("2026-12-03 12:00")
+        store.setDone(t.id, true)
+        expectEqual(store.data.tasks[0].updatedAt, clock.now)
+        let synced = TestClock.date("2026-12-01 08:00")
+        store.applySynced(t.id, { $0.title = "z" }, at: synced)
+        expectEqual(store.data.tasks[0].updatedAt, synced)
+        expectEqual(store.data.tasks[0].title, "z")
+        var n = TaskItem(title: "remote", day: nil, createdAt: synced, order: 0)
+        n.updatedAt = synced
+        store.insertSynced(n)
+        expect(store.data.tasks.contains { $0.title == "remote" && $0.order > 1 }, "inserted at end")
+    }
+}

@@ -30,10 +30,14 @@ public struct TaskItem: Codable, Hashable, Identifiable, Sendable {
     public var createdAt: Date
     public var order: Double
     public var attachments: [Attachment]
+    /// Last modification (nil in files written before Stage 3). Used to resolve sync conflicts.
+    public var updatedAt: Date?
     public init(id: UUID = UUID(), title: String, day: DayKey?, time: TimeOfDay? = nil, isDone: Bool = false,
-                completedAt: Date? = nil, createdAt: Date, order: Double, attachments: [Attachment] = []) {
+                completedAt: Date? = nil, createdAt: Date, order: Double, attachments: [Attachment] = [],
+                updatedAt: Date? = nil) {
         self.id = id; self.title = title; self.day = day; self.time = time; self.isDone = isDone
         self.completedAt = completedAt; self.createdAt = createdAt; self.order = order; self.attachments = attachments
+        self.updatedAt = updatedAt
     }
 }
 

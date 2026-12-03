@@ -39,7 +39,7 @@ import Observation
     public func addTask(title: String, day: DayKey?, time: TimeOfDay? = nil) -> TaskItem? {
         guard let clean = TaskQueries.normalizedTitle(title) else { return nil }
         let order = (data.tasks.map(\.order).max() ?? 0) + 1
-        let t = TaskItem(title: clean, day: day, time: time, createdAt: now(), order: order)
+        let t = TaskItem(title: clean, day: day, time: time, createdAt: now(), order: order, updatedAt: now())
         data.tasks.append(t)
         save()
         return t
@@ -56,6 +56,25 @@ import Observation
         guard let i = data.tasks.firstIndex(where: { $0.id == id }) else { return }
         change(&data.tasks[i])
         if let clean = TaskQueries.normalizedTitle(data.tasks[i].title) { data.tasks[i].title = clean }
+        data.tasks[i].updatedAt = now()
+        save()
+    }
+
+    /// Applies a change that came from Reminders, stamping the remote modification time
+    /// (so it doesn't look like a fresh local edit to the next sync).
+    public func applySynced(_ id: UUID, _ change: (inout TaskItem) -> Void, at date: Date) {
+        guard let i = data.tasks.firstIndex(where: { $0.id == id }) else { return }
+        change(&data.tasks[i])
+        if let clean = TaskQueries.normalizedTitle(data.tasks[i].title) { data.tasks[i].title = clean }
+        data.tasks[i].updatedAt = date
+        save()
+    }
+
+    /// Adds a task created elsewhere (Reminders), placed at the end of the list.
+    public func insertSynced(_ task: TaskItem) {
+        var t = task
+        t.order = (data.tasks.map(\.order).max() ?? 0) + 1
+        data.tasks.append(t)
         save()
     }
 
@@ -78,6 +97,7 @@ import Observation
             newOrder = (sorted.last?.order ?? 0) + 1
         }
         data.tasks[i].order = newOrder
+        data.tasks[i].updatedAt = now()
         save()
     }
 
