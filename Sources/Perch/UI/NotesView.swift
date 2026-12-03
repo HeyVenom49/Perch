@@ -16,7 +16,7 @@ struct NotesView: View {
                     ForEach(days, id: \.self) { d in
                         Button { selected = d == store.today ? nil : d } label: {
                             Text(label(for: d))
-                                .font(.system(size: 12, weight: d == day ? .semibold : .regular))
+                                .font(.system(size: Theme.s(12), weight: d == day ? .semibold : .regular))
                                 .foregroundStyle(d == day ? Theme.amber : Theme.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 8).padding(.vertical, 5)
@@ -33,7 +33,7 @@ struct NotesView: View {
             ZStack(alignment: .bottomTrailing) {
                 NoteTextView(
                     text: Binding(get: { store.note(for: day) }, set: { store.setNote($0, for: day) }),
-                    fontSize: 13,
+                    fontSize: Theme.s(13),
                     focusToken: controller.openCount,
                     onCommandReturn: { caret in
                         guard let r = store.convertNoteLine(atUTF16Offset: caret, day: day) else { return nil }
@@ -46,7 +46,7 @@ struct NotesView: View {
                 .background(Theme.surface, in: .rect(cornerRadius: 10))
 
                 if let toast {
-                    Text(toast).font(.system(size: 11, weight: .semibold)).foregroundStyle(.black)
+                    Text(toast).font(.system(size: Theme.s(11), weight: .semibold)).foregroundStyle(.black)
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Theme.amber, in: .capsule)
                         .padding(10)
@@ -54,7 +54,7 @@ struct NotesView: View {
                 }
                 if store.note(for: day).isEmpty {
                     Text("Write anything. ⌘↩ turns a line into a task.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary.opacity(0.6))
+                        .font(.system(size: Theme.s(12))).foregroundStyle(Theme.secondary.opacity(0.6))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .padding(16).allowsHitTesting(false)
                 }

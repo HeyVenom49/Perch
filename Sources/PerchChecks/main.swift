@@ -8,6 +8,7 @@ MainActor.assumeIsolated {
     runFocusChecks()
     runNoiseChecks()
     runGeometryChecks()
+    runSettingsChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

@@ -16,7 +16,7 @@ struct FocusView: View {
                     .foregroundStyle(engine.isRunning || engine.isFinished ? Theme.amber : Theme.text)
                     .contentTransition(.numericText())
                     .animation(.default, value: engine.displaySeconds)
-                Text(statusLine).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                Text(statusLine).font(.system(size: Theme.s(12))).foregroundStyle(Theme.secondary)
                 controls
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -24,7 +24,7 @@ struct FocusView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !engine.isActive { setup }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("SOUND").font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.secondary)
+                    Text("SOUND").font(.system(size: Theme.s(10), weight: .semibold)).tracking(1.2).foregroundStyle(Theme.secondary)
                     HStack(spacing: 6) {
                         Chip(label: "Off", selected: engine.sound == nil) { engine.sound = nil }
                         ForEach(NoiseGenerator.Sound.allCases, id: \.self) { s in
@@ -32,9 +32,9 @@ struct FocusView: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(Theme.secondary)
+                        Image(systemName: "speaker.fill").font(.system(size: Theme.s(10))).foregroundStyle(Theme.secondary)
                         Slider(value: $engine.volume, in: 0...1).controlSize(.small).tint(Theme.amber).frame(width: 180)
-                        Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(Theme.secondary)
+                        Image(systemName: "speaker.wave.3.fill").font(.system(size: Theme.s(10))).foregroundStyle(Theme.secondary)
                     }
                 }
             }
@@ -73,7 +73,7 @@ struct FocusView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("LENGTH").font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.secondary)
+            Text("LENGTH").font(.system(size: Theme.s(10), weight: .semibold)).tracking(1.2).foregroundStyle(Theme.secondary)
             HStack(spacing: 6) {
                 ForEach(FocusEngine.presets, id: \.self) { m in
                     Chip(label: "\(m)", selected: !stopwatch && minutes == m) { stopwatch = false; minutes = m }
@@ -82,7 +82,7 @@ struct FocusView: View {
             }
             if !stopwatch {
                 Stepper(value: $minutes, in: 1...180) {
-                    Text("Custom: \(minutes) min").font(.system(size: 12)).foregroundStyle(Theme.text)
+                    Text("Custom: \(minutes) min").font(.system(size: Theme.s(12))).foregroundStyle(Theme.text)
                 }
                 .controlSize(.small)
             }
@@ -96,7 +96,7 @@ struct Chip: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(label).font(.system(size: 11, weight: .medium))
+            Text(label).font(.system(size: Theme.s(11), weight: .medium))
                 .padding(.horizontal, 9).padding(.vertical, 5)
                 .foregroundStyle(selected ? Color.black : Theme.text)
                 .background(selected ? Theme.amber : Theme.surface, in: .capsule)
@@ -114,7 +114,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: action) {
             Label { Text(title) } icon: { if let symbol { Image(systemName: symbol) } }
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: Theme.s(12), weight: .semibold))
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .foregroundStyle(.black)
                 .background(Theme.amber, in: .capsule)
@@ -132,7 +132,7 @@ struct SecondaryButton: View {
     var body: some View {
         Button(action: action) {
             Label { Text(title) } icon: { if let symbol { Image(systemName: symbol) } }
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: Theme.s(12), weight: .semibold))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .foregroundStyle(Theme.text)
                 .background(Theme.surface, in: .capsule)

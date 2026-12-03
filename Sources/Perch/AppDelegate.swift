@@ -2,12 +2,14 @@ import AppKit
 import SwiftUI
 import PerchCore
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var notch: NotchController!
     private var hotKey: HotKey?
     private var focus: FocusEngine!
+    private var settingsWindow: SettingsWindowController!
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
+    private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let store = store
@@ -17,27 +19,62 @@ import PerchCore
             return NotchRootView().environment(controller).environment(store).environment(engine)
         }
         focus = engine
-        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.store.dayToken += 1 }
-        }
+        applyPanelSize()
+        observePanelSettings()
+
         hotKey = HotKey(keyCode: HotKey.optionN.keyCode, modifiers: HotKey.optionN.modifiers) { [weak self] in
             self?.notch.toggle()
         }
+        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.store.dayToken += 1 }
+        }
+        settingsWindow = SettingsWindowController(store: store) { [weak self] in self?.notch.open() }
         buildStatusItem()
+    }
+
+    private func applyPanelSize() {
+        let p = AppSettings.shared.panel
+        notch.openSize = CGSize(width: p.width, height: p.height)
+    }
+
+    private func observePanelSettings() {
+        withObservationTracking { _ = AppSettings.shared.panel } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.applyPanelSize()
+                    self?.observePanelSettings()
+                }
+            }
+        }
     }
 
     private func buildStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "Perch")
         let menu = NSMenu()
+        menu.delegate = self
         let open = NSMenuItem(title: "Open Perch", action: #selector(openPanel), keyEquivalent: "n")
         open.keyEquivalentModifierMask = [.option]
         open.target = self
         menu.addItem(open)
+        focusItem.target = self
+        menu.addItem(focusItem)
+        menu.addItem(.separator())
+        let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Perch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem.menu = menu
     }
 
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        focusItem.title = focus.isActive ? "Stop Focus" : "Start Focus · 25 min"
+    }
+
     @objc private func openPanel() { notch.open() }
+    @objc private func showSettings() { settingsWindow.show() }
+    @objc private func toggleFocus() {
+        if focus.isActive { focus.stop() } else { focus.start(.countdown(minutes: 25)) }
+    }
 }

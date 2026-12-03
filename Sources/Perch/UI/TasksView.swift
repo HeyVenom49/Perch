@@ -33,7 +33,7 @@ struct TaskColumn: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title.uppercased())
-                    .font(.system(size: 10, weight: .semibold)).tracking(1.2)
+                    .font(.system(size: Theme.s(10), weight: .semibold)).tracking(1.2)
                     .foregroundStyle(Theme.secondary)
                 Spacer()
                 let open = tasks.filter { !$0.isDone }.count
@@ -42,10 +42,10 @@ struct TaskColumn: View {
             .padding(.horizontal, 12)
 
             HStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.amber)
+                Image(systemName: "plus").font(.system(size: Theme.s(11), weight: .semibold)).foregroundStyle(Theme.amber)
                 TextField("Add task…", text: $draft)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(.system(size: Theme.s(13)))
                     .foregroundStyle(Theme.text)
                     .focused(focus, equals: title)
                     .onSubmit {
@@ -67,7 +67,7 @@ struct TaskColumn: View {
                     }
                     if tasks.isEmpty {
                         Text(day == nil ? "Nothing waiting." : "Nothing planned. Enjoy it.")
-                            .font(.system(size: 12)).foregroundStyle(Theme.secondary.opacity(0.7))
+                            .font(.system(size: Theme.s(12))).foregroundStyle(Theme.secondary.opacity(0.7))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12).padding(.top, 8)
                     }

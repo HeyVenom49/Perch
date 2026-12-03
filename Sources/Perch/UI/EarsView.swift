@@ -9,7 +9,7 @@ struct EarsView: View {
         if case .focus(let text, let paused) = controller.ears {
             HStack(spacing: 0) {
                 Image(systemName: "timer")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: Theme.s(12), weight: .semibold))
                     .foregroundStyle(Theme.amber)
                     .opacity(paused ? (pulse ? 0.35 : 1) : 1)
                     .frame(width: NotchController.earWidth - 12)

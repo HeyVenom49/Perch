@@ -9,7 +9,10 @@ enum Theme {
     static let surface = Color(white: 0.067)                             // #111111
     static let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
 
-    static func numeral(size: CGFloat) -> Font {
-        .system(size: size, weight: .medium, design: .rounded).monospacedDigit()
+    /// Scales a point size by the user's text-size setting.
+    @MainActor static func s(_ size: CGFloat) -> CGFloat { size * AppSettings.shared.panel.textScale }
+
+    @MainActor static func numeral(size: CGFloat) -> Font {
+        .system(size: s(size), weight: .medium, design: .rounded).monospacedDigit()
     }
 }

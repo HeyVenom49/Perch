@@ -32,14 +32,14 @@ struct TaskRow: View {
             if editing {
                 TextField("", text: $editText)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(.system(size: Theme.s(13)))
                     .focused($editFocused)
                     .onSubmit(commitEdit)
                     .onExitCommand { editing = false }
                     .onAppear { editFocused = true }
             } else {
                 Text(task.title)
-                    .font(.system(size: 13))
+                    .font(.system(size: Theme.s(13)))
                     .strikethrough(task.isDone, color: Theme.secondary)
                     .foregroundStyle(task.isDone ? Theme.secondary : Theme.text)
                     .lineLimit(2)
@@ -49,7 +49,7 @@ struct TaskRow: View {
             }
 
             if TaskQueries.isCarriedOver(task, today: today) {
-                Text("↩ carried").font(.system(size: 9, weight: .semibold))
+                Text("↩ carried").font(.system(size: Theme.s(9), weight: .semibold))
                     .foregroundStyle(Theme.amber)
                     .padding(.horizontal, 5).padding(.vertical, 2)
                     .background(Theme.amber.opacity(0.12), in: .capsule)
@@ -102,7 +102,7 @@ struct TaskRow: View {
                 Image(systemName: "paperclip")
                 if !task.attachments.isEmpty { Text("\(task.attachments.count)").font(Theme.numeral(size: 10)) }
             }
-            .font(.system(size: 11))
+            .font(.system(size: Theme.s(11)))
             .foregroundStyle(task.attachments.isEmpty ? Theme.secondary : Theme.amber)
         }
         .menuStyle(.button)

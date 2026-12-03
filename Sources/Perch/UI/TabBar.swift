@@ -28,7 +28,7 @@ struct TabBar: View {
             ForEach(PanelTab.allCases) { tab in
                 Button { selection = tab } label: {
                     Image(systemName: tab.symbol)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: Theme.s(13), weight: .medium))
                         .frame(width: 30, height: 24)
                         .foregroundStyle(selection == tab ? Theme.amber : Theme.secondary)
                         .background(selection == tab ? Theme.surface : .clear, in: .rect(cornerRadius: 7))

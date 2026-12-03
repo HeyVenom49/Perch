@@ -12,16 +12,16 @@ struct PanelContent: View {
                 TabBar(selection: $tab)
                 Spacer()
                 Text(store.currentDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: Theme.s(12), weight: .medium))
                     .foregroundStyle(Theme.secondary)
                     .id(store.dayToken)
             }
             if let error = store.lastError {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.amber)
-                    Text(error).font(.system(size: 11)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text(error).font(.system(size: Theme.s(11))).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Dismiss") { store.dismissError() }.buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
+                    Button("Dismiss") { store.dismissError() }.buttonStyle(.plain).font(.system(size: Theme.s(11), weight: .semibold))
                         .foregroundStyle(Theme.amber)
                 }
                 .padding(8)
