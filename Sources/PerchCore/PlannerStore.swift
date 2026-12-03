@@ -1,0 +1,100 @@
+import Foundation
+import Observation
+
+/// The app's single source of truth. Every mutation is saved to disk immediately.
+@MainActor @Observable public final class PlannerStore {
+    public private(set) var data: PlannerData
+    public private(set) var lastError: String?
+    /// Bumped when the calendar day changes so views recompute "today".
+    public var dayToken = 0
+
+    @ObservationIgnored private let file: PlannerFile
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored public let calendar: Calendar
+
+    public init(file: PlannerFile, now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
+        self.file = file
+        self.now = now
+        self.calendar = calendar
+        switch file.load() {
+        case .loaded(let d): data = d
+        case .missing: data = .empty
+        case .recoveredFromBackup(let d, let corrupt):
+            data = d
+            lastError = "Your data file was damaged, so Perch restored the previous version. The damaged copy is saved as \(corrupt.lastPathComponent)."
+        case .unrecoverable(let corrupt):
+            data = .empty
+            lastError = "Your data file couldn't be read, so Perch started fresh. The damaged copy is saved as \(corrupt.lastPathComponent)."
+        }
+    }
+
+    public var today: DayKey { _ = dayToken; return DayKey(now(), calendar: calendar) }
+    public var currentDate: Date { now() }
+
+    public func dismissError() { lastError = nil }
+
+    // MARK: Tasks
+
+    @discardableResult
+    public func addTask(title: String, day: DayKey?, time: TimeOfDay? = nil) -> TaskItem? {
+        guard let clean = TaskQueries.normalizedTitle(title) else { return nil }
+        let order = (data.tasks.map(\.order).max() ?? 0) + 1
+        let t = TaskItem(title: clean, day: day, time: time, createdAt: now(), order: order)
+        data.tasks.append(t)
+        save()
+        return t
+    }
+
+    public func setDone(_ id: UUID, _ done: Bool) {
+        updateTask(id) { t in
+            t.isDone = done
+            t.completedAt = done ? self.now() : nil
+        }
+    }
+
+    public func updateTask(_ id: UUID, _ change: (inout TaskItem) -> Void) {
+        guard let i = data.tasks.firstIndex(where: { $0.id == id }) else { return }
+        change(&data.tasks[i])
+        if let clean = TaskQueries.normalizedTitle(data.tasks[i].title) { data.tasks[i].title = clean }
+        save()
+    }
+
+    public func deleteTask(_ id: UUID) {
+        data.tasks.removeAll { $0.id == id }
+        save()
+    }
+
+    /// Moves a task to just before `other` (or to the end when nil), by giving it an `order`
+    /// between its new neighbours.
+    public func move(_ id: UUID, before other: UUID?) {
+        guard let i = data.tasks.firstIndex(where: { $0.id == id }), id != other else { return }
+        let sorted = data.tasks.filter { $0.id != id }.sorted { $0.order < $1.order }
+        let newOrder: Double
+        if let other, let j = sorted.firstIndex(where: { $0.id == other }) {
+            let next = sorted[j].order
+            let prev = j > 0 ? sorted[j - 1].order : next - 2
+            newOrder = (prev + next) / 2
+        } else {
+            newOrder = (sorted.last?.order ?? 0) + 1
+        }
+        data.tasks[i].order = newOrder
+        save()
+    }
+
+    public func todayTasks() -> [TaskItem] { TaskQueries.today(data.tasks, today: today, calendar: calendar) }
+    public func inboxTasks() -> [TaskItem] { TaskQueries.inbox(data.tasks) }
+
+    // MARK: Export
+
+    public func exportJSON(to url: URL) throws {
+        try PlannerFile.encoder().encode(data).write(to: url, options: .atomic)
+    }
+
+    // MARK: Saving
+
+    func save() {
+        do { try file.save(data) } catch {
+            lastError = "Couldn't save your changes: \(error.localizedDescription)"
+        }
+    }
+}

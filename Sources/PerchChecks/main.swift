@@ -3,6 +3,7 @@ import Foundation
 MainActor.assumeIsolated {
     runSmokeChecks()
     runPersistenceChecks()
+    runTaskChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")
