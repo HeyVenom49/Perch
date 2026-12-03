@@ -20,6 +20,29 @@ public enum TaskQueries {
         return open + done
     }
 
+    /// Day 0 is `today(…)` (with carried-over tasks); later days show their own open tasks
+    /// (timed first) followed by tasks completed that day.
+    public static func week(_ tasks: [TaskItem], from today: DayKey, days: Int = 7,
+                            calendar: Calendar = .current) -> [(day: DayKey, tasks: [TaskItem])] {
+        (0..<days).map { i in
+            let day = today.adding(days: i, calendar: calendar)
+            if i == 0 { return (day, Self.today(tasks, today: today, calendar: calendar)) }
+            let open = tasks.filter { !$0.isDone && $0.day == day }.sorted(by: timedThenOrder)
+            let done = tasks.filter { t in t.isDone && t.completedAt.map { DayKey($0, calendar: calendar) == day } == true }
+                .sorted { $0.completedAt! < $1.completedAt! }
+            return (day, open + done)
+        }
+    }
+
+    static func timedThenOrder(_ a: TaskItem, _ b: TaskItem) -> Bool {
+        switch (a.time, b.time) {
+        case let (x?, y?) where x != y: return x < y
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: return a.order < b.order
+        }
+    }
+
     public static func inbox(_ tasks: [TaskItem]) -> [TaskItem] {
         tasks.filter { !$0.isDone && $0.day == nil }.sorted { $0.order < $1.order }
     }
