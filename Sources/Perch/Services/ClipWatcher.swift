@@ -11,7 +11,7 @@ import PerchCore
     var enabled: Bool {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "clips.enabled")
-            enabled ? start() : stop()
+            if enabled { start() } else { stop(); clear() }   // off means nothing is kept
         }
     }
 
@@ -76,6 +76,9 @@ import PerchCore
     private func start() {
         lastChange = NSPasteboard.general.changeCount
         shotsSince = Date()
+        // Everything already in the folder is old: remember it so each scan only looks at new names.
+        seenShots = Set((try? FileManager.default.contentsOfDirectory(at: Self.screenshotFolder,
+                                                                     includingPropertiesForKeys: nil)) ?? [])
         let p = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.pollPasteboard() } }
         p.tolerance = 0.2
         RunLoop.main.add(p, forMode: .common)
@@ -97,19 +100,30 @@ import PerchCore
         lastChange = pb.changeCount
         if ownChange == pb.changeCount { return }
         let types = (pb.types ?? []).map(\.rawValue)
+        // Check for password-manager markers before reading any content at all.
+        guard Set(types).isDisjoint(with: ClipHistory.blockedTypes) else { return }
+        let text = pb.string(forType: .string)
+        let hasImage = pb.availableType(from: [.png, .tiff]) != nil
         let content: Clip.Content?
         if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
            let file = urls.first {
             content = .file(file)
-        } else if let img = NSImage(pasteboard: pb), pb.availableType(from: [.png, .tiff]) != nil,
-                  let png = img.pngData(maxDimension: 1600) {
+        } else if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !(hasImage && Self.isSingleURL(text)) {
+            // Text wins (Office/Keynote copies carry both text and a picture of it),
+            // except an image copied from a browser, which also carries its URL.
+            content = .text(text)
+        } else if hasImage, let img = NSImage(pasteboard: pb), let png = img.pngData(maxDimension: 1600) {
             content = .image(png)
-        } else if let s = pb.string(forType: .string) {
-            content = .text(s)
         } else {
             content = nil
         }
         if let content { record(content, at: Date(), types: types) }
+    }
+
+    static func isSingleURL(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !t.contains(where: \.isWhitespace) && (t.hasPrefix("http://") || t.hasPrefix("https://"))
     }
 
     static var screenshotFolder: URL {

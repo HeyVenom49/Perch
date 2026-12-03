@@ -43,7 +43,26 @@ private final class NoiseRenderer: @unchecked Sendable {
 
     func setVolume(_ v: Float) {
         targetVolume = v
-        if engine?.isRunning == true { fadeTimer?.invalidate(); engine?.mainMixerNode.outputVolume = v }
+        // While fading out to stop, don't cancel the fade (that would leave noise playing while paused).
+        guard fadeDone == nil, engine?.isRunning == true else { return }
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        engine?.mainMixerNode.outputVolume = v
+    }
+
+    init() {
+        // Output device changed (headphones, AirPods): AVAudioEngine stops; restart the current sound.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil,
+                                               queue: .main) { [weak self] note in
+            let source = (note.object as AnyObject?).map(ObjectIdentifier.init)
+            MainActor.assumeIsolated {
+                guard let self, let engine = self.engine, source == ObjectIdentifier(engine),
+                      let sound = self.current, self.fadeDone == nil else { return }
+                let volume = self.targetVolume
+                self.teardown()
+                self.play(sound, volume: volume)
+            }
+        }
     }
 
     func stop() {
@@ -70,9 +89,11 @@ private final class NoiseRenderer: @unchecked Sendable {
         fadeTarget = target
         fadeStep = 0
         fadeDone = done
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: 0.02, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.advanceFade() }
         }
+        RunLoop.main.add(t, forMode: .common)   // keep fading while a menu is open
+        fadeTimer = t
     }
 
     private func advanceFade() {

@@ -23,6 +23,7 @@ import PerchCore
     @ObservationIgnored private let banner = BannerPanel()
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var openedPanel = false
+    @ObservationIgnored private var openCountWhenOpened = 0
 
     init(store: PlannerStore, calendar: CalendarService, controller: NotchController) {
         self.store = store
@@ -42,6 +43,7 @@ import PerchCore
                                                           queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        watchPanel()
         banner.onJoin = { [weak self] in self?.join() }
         banner.onDismiss = { [weak self] in self?.dismiss() }
     }
@@ -69,11 +71,27 @@ import PerchCore
         } else if !controller.isOpen {
             controller.open(takeFocus: false)
             openedPanel = true
+            openCountWhenOpened = controller.openCount
         }
     }
 
+    /// Closes the panel only if the alert opened it and you haven't since opened it yourself or clicked into it.
     private func closeIfWeOpened() {
-        if openedPanel { controller.close(); openedPanel = false }
+        defer { openedPanel = false }
+        guard openedPanel, controller.openCount == openCountWhenOpened, !controller.panel.isKeyWindow else { return }
+        controller.close()
+    }
+
+    private func watchPanel() {
+        withObservationTracking { _ = controller.isOpen } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.controller.isOpen { self.banner.hide() }   // the card in the panel takes over
+                    self.watchPanel()
+                }
+            }
+        }
     }
 
     func dismiss() {

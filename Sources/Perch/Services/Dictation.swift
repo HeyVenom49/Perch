@@ -10,14 +10,20 @@ import Speech
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var silenceWork: DispatchWorkItem?
+    @ObservationIgnored private var starting = false
+    @ObservationIgnored private var cancelledWhileStarting = false
 
     static let silenceTimeout: TimeInterval = 2
 
     func toggle(onText: @escaping @MainActor (String) -> Void) {
-        if isListening { stop() } else { Task { await start(onText: onText) } }
+        if isListening || starting { stop() } else { Task { await start(onText: onText) } }
     }
 
     func start(onText: @escaping @MainActor (String) -> Void) async {
+        guard !starting, !isListening else { return }
+        starting = true
+        cancelledWhileStarting = false
+        defer { starting = false }
         error = nil
         guard await Self.speechAuthorized() else {
             error = "Speech recognition is off for Perch (System Settings › Privacy & Security › Speech Recognition)."
@@ -27,6 +33,8 @@ import Speech
             error = "Microphone access is off for Perch (System Settings › Privacy & Security › Microphone)."
             return
         }
+        // Clicked again or the panel closed while macOS was asking for permission: don't open the mic.
+        guard !cancelledWhileStarting else { return }
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             error = "On-device dictation isn't available for your language."
             return
@@ -64,6 +72,7 @@ import Speech
 
     /// Stops listening and releases the microphone.
     func stop() {
+        if starting { cancelledWhileStarting = true }
         silenceWork?.cancel()
         guard isListening else { return }
         isListening = false

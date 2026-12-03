@@ -7,31 +7,35 @@ import PerchCore
     private let focus: FocusEngine
     private let controller: NotchController
     private let calendar: CalendarService
-    /// The last app other than Perch to be active, so focus can go back to it after a link.
-    private var previousApp: NSRunningApplication?
+    /// Recent perch://add times, to stop a runaway page or script flooding the task list.
+    private var recentAdds: [Date] = []
+    static let maxAddsPerMinute = 20
 
     init(store: PlannerStore, focus: FocusEngine, controller: NotchController, calendar: CalendarService) {
         self.store = store
         self.focus = focus
         self.controller = controller
         self.calendar = calendar
-        previousApp = NSWorkspace.shared.frontmostApplication
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
-                                                          object: nil, queue: .main) { [weak self] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            MainActor.assumeIsolated {
-                if let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier { self?.previousApp = app }
-            }
-        }
+        _ = FocusReturn.shared
     }
 
     func handle(_ url: URL) {
+        // If you were typing in Perch itself, keep focus there afterwards.
+        let perchHadFocus = controller.panel.isKeyWindow
+            || NSApp.windows.contains { $0.isKeyWindow && $0.styleMask.contains(.titled) }
         guard let command = PerchCommand.parse(url) else {
             NSLog("Perch: ignored URL \(url.absoluteString)")
             return
         }
         switch command {
         case .add(let text, let inbox):
+            let now = Date()
+            recentAdds = recentAdds.filter { now.timeIntervalSince($0) < 60 }
+            guard recentAdds.count < Self.maxAddsPerMinute else {
+                NSLog("Perch: ignored perch://add (more than \(Self.maxAddsPerMinute) a minute)")
+                return
+            }
+            recentAdds.append(now)
             let parsed = TaskPhraseParser.parse(text, now: store.currentDate)
             guard !parsed.title.isEmpty else { return }
             let day = parsed.day ?? (inbox ? nil : store.today)
@@ -50,13 +54,21 @@ import PerchCore
             controller.open()
             return   // opening is the point: keep Perch in front
         case .today:
-            let text = TodaySummary.text(tasks: store.data.tasks, events: calendar.events, now: store.currentDate)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-            NSSound(named: "Pop")?.play()
+            Task {
+                // Launched by this link? Load the calendar first so events are included.
+                if calendar.events.isEmpty, calendar.access == .granted || !calendar.icsURLs.isEmpty {
+                    await calendar.refresh()
+                }
+                let text = TodaySummary.text(tasks: store.data.tasks, events: calendar.events, now: store.currentDate)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                NSSound(named: "Pop")?.play()
+                if !perchHadFocus { FocusReturn.shared.handBack() }
+            }
+            return
         }
         // Handling a link may have activated Perch; hand focus straight back to the previous app.
         // (Not NSApp.hide: that would hide the notch panel too.)
-        if NSApp.isActive { previousApp?.activate() }
+        if !perchHadFocus { FocusReturn.shared.handBack() }
     }
 }

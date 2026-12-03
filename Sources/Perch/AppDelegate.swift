@@ -60,16 +60,53 @@ import CoreSpotlight
         NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.store.dayToken += 1 }
         }
-        settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
-                                                    reminders: reminders) { [weak self] in self?.notch.open() }
-        buildStatusItem()
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
         externalNotches = ExternalNotches(controller: notch)
-        settingsWindow.spotlight = spotlight
-        settingsWindow.externalNotches = externalNotches
+        settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
+                                                  reminders: reminders, spotlight: spotlight,
+                                                  externalNotches: externalNotches) { [weak self] in self?.notch.open() }
+        buildStatusItem()
+        installEditMenu()
+        observePanelForNoteFlush()
         pendingURLs.forEach { commands.handle($0) }
         pendingURLs.removeAll()
+    }
+
+    /// Perch has no visible menu bar (no Dock icon), but text fields still need ⌘A/⌘C/⌘V/⌘X/⌘Z,
+    /// which AppKit routes through the main menu's key equivalents.
+    private func installEditMenu() {
+        let main = NSMenu()
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+        NSApp.mainMenu = main
+    }
+
+    /// Notes save shortly after typing stops; make sure they're on disk when the panel closes or Perch quits.
+    func applicationWillTerminate(_ notification: Notification) {
+        store.flush()
+    }
+
+    private func observePanelForNoteFlush() {
+        withObservationTracking { _ = notch.isOpen } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if !self.notch.isOpen { self.store.flush() }
+                    self.observePanelForNoteFlush()
+                }
+            }
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

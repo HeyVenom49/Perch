@@ -130,6 +130,7 @@ struct TaskRow: View {
         NSApp.activate()
         let id = task.id
         panel.begin { response in
+            defer { MainActor.assumeIsolated { FocusReturn.shared.handBack() } }
             guard response == .OK, let url = panel.url else { return }
             let bookmark = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             MainActor.assumeIsolated {

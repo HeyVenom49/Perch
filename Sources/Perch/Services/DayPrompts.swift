@@ -23,8 +23,8 @@ import PerchCore
         let hour = Calendar.current.component(.hour, from: store.currentDate)
         if hour >= 17, d.string(forKey: "prompts.lastWrap") != today {
             d.set(today, forKey: "prompts.lastWrap")
-            if !DayPlanner.wrapUp(tasks: store.data.tasks, today: store.today).completed.isEmpty
-                || !DayPlanner.wrapUp(tasks: store.data.tasks, today: store.today).leftover.isEmpty { active = .wrapUp }
+            let w = DayPlanner.wrapUp(tasks: store.data.tasks, today: store.today)
+            if !w.completed.isEmpty || !w.leftover.isEmpty { active = .wrapUp }
         } else if hour >= 6, hour < 17, d.string(forKey: "prompts.lastPlan") != today {
             d.set(today, forKey: "prompts.lastPlan")
             if store.todayTasks().contains(where: { !$0.isDone && $0.time == nil }) { active = .plan }

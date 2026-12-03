@@ -10,12 +10,15 @@ import PerchCore
     private let clips: ClipWatcher
     private let prompts: DayPrompts
     private let reminders: RemindersSync
-    var spotlight: SpotlightIndexer!
-    var externalNotches: ExternalNotches!
+    private let spotlight: SpotlightIndexer
+    private let externalNotches: ExternalNotches
     private let onPreview: () -> Void
 
     init(store: PlannerStore, calendar: CalendarService, alerts: AlertCenter, clips: ClipWatcher,
-         prompts: DayPrompts, reminders: RemindersSync, onPreview: @escaping () -> Void) {
+         prompts: DayPrompts, reminders: RemindersSync, spotlight: SpotlightIndexer,
+         externalNotches: ExternalNotches, onPreview: @escaping () -> Void) {
+        self.spotlight = spotlight
+        self.externalNotches = externalNotches
         self.store = store
         self.calendar = calendar
         self.alerts = alerts

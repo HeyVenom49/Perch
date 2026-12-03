@@ -26,7 +26,7 @@ import PerchCore
     }
 
     private func observe() {
-        withObservationTracking { _ = store.data.tasks } onChange: { [weak self] in
+        withObservationTracking { _ = store.data.tasks; _ = store.dayToken } onChange: { [weak self] in   // midnight relabels "Today"
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.schedule(); self?.observe() } }
         }
     }

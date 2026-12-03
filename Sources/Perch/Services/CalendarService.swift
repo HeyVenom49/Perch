@@ -9,9 +9,10 @@ import PerchCore
     private(set) var events: [CalendarEvent] = []
     private(set) var access: Access = .notDetermined
     private(set) var lastICSError: [URL: String] = [:]
+    /// Private calendar links contain secret tokens, so they're kept in the Keychain.
     var icsURLs: [URL] {
         didSet {
-            UserDefaults.standard.set(icsURLs.map(\.absoluteString), forKey: "calendar.icsURLs")
+            Keychain.set(icsURLs.map(\.absoluteString).joined(separator: "\n"), for: "calendar.icsURLs")
             Task { await refresh() }
         }
     }
@@ -22,9 +23,16 @@ import PerchCore
     @ObservationIgnored private var ekEvents: [CalendarEvent] = []
     @ObservationIgnored private var icsEvents: [URL: [CalendarEvent]] = [:]
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var refreshing = false
+    @ObservationIgnored private var refreshAgain = false
 
     init() {
-        icsURLs = (UserDefaults.standard.stringArray(forKey: "calendar.icsURLs") ?? []).compactMap(URL.init(string:))
+        // Move links saved by older versions out of UserDefaults into the Keychain.
+        if let legacy = UserDefaults.standard.stringArray(forKey: "calendar.icsURLs") {
+            Keychain.set(legacy.joined(separator: "\n"), for: "calendar.icsURLs")
+            UserDefaults.standard.removeObject(forKey: "calendar.icsURLs")
+        }
+        icsURLs = (Keychain.get("calendar.icsURLs") ?? "").split(separator: "\n").compactMap { URL(string: String($0)) }
         updateAccess()
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadEventKit() }
@@ -55,9 +63,16 @@ import PerchCore
         await refresh()
     }
 
+    /// One refresh at a time; a request during a refresh runs once more afterwards (newest wins).
     func refresh() async {
-        reloadEventKit()
-        await reloadICS()
+        if refreshing { refreshAgain = true; return }
+        refreshing = true
+        repeat {
+            refreshAgain = false
+            reloadEventKit()
+            await reloadICS()
+        } while refreshAgain
+        refreshing = false
     }
 
     private var window: DateInterval {
@@ -72,7 +87,9 @@ import PerchCore
         let predicate = store.predicateForEvents(withStart: w.start, end: w.end, calendars: nil)
         ekEvents = store.events(matching: predicate).compactMap { e in
             guard e.status != .canceled else { return nil }
-            let occurrenceID = "\(e.calendarItemIdentifier)@\(Int(e.startDate.timeIntervalSince1970))"
+            // The external identifier survives full re-syncs (the local one can change and re-fire alerts).
+            let stable = e.calendarItemExternalIdentifier ?? e.calendarItemIdentifier
+            let occurrenceID = "\(stable)@\(Int(e.startDate.timeIntervalSince1970))"
             return CalendarEvent(id: occurrenceID, title: e.title ?? "Untitled", start: e.startDate, end: e.endDate,
                                  isAllDay: e.isAllDay, location: e.location, notes: e.notes, url: e.url,
                                  calendarTitle: e.calendar.title, colorHex: e.calendar.color.hexString,
@@ -85,8 +102,9 @@ import PerchCore
         let w = window
         for url in icsURLs {
             var fetchURL = url
-            if url.scheme?.lowercased() == "webcal", var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-                c.scheme = "https"
+            if ["webcal", "http"].contains(url.scheme?.lowercased() ?? ""),
+               var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                c.scheme = "https"   // macOS blocks plain http
                 fetchURL = c.url ?? url
             }
             do {
@@ -108,6 +126,7 @@ import PerchCore
             }
         }
         icsEvents = icsEvents.filter { icsURLs.contains($0.key) }
+        lastICSError = lastICSError.filter { icsURLs.contains($0.key) }
         merge()
     }
 

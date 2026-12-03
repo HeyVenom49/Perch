@@ -39,7 +39,8 @@ struct NoteTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         let tv = scroll.documentView as! NoteTextViewImpl
-        if tv.string != text { tv.string = text }
+        // Never replace the text mid-composition (Hindi, Japanese, Chinese input methods).
+        if tv.string != text, !tv.hasMarkedText() { tv.string = text }
         if tv.font?.pointSize != fontSize { tv.font = .systemFont(ofSize: fontSize) }
         if context.coordinator.lastFocusToken != focusToken {
             context.coordinator.lastFocusToken = focusToken

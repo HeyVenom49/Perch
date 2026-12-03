@@ -21,6 +21,7 @@ import PerchCore
     @ObservationIgnored private var again = false
     @ObservationIgnored private var debounce: DispatchWorkItem?
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastSeenTasks: [TaskItem] = []
 
     static var stateURL: URL {
         PlannerFile.defaultURL.deletingLastPathComponent().appendingPathComponent("reminders-sync.json")
@@ -42,7 +43,17 @@ import PerchCore
 
     private func observePlanner() {
         withObservationTracking { _ = planner.data.tasks } onChange: { [weak self] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.schedule(); self?.observePlanner() } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // Any write to the data fires this (e.g. a focus session); only tasks matter for sync.
+                    if self.planner.data.tasks != self.lastSeenTasks {
+                        self.lastSeenTasks = self.planner.data.tasks
+                        self.schedule()
+                    }
+                    self.observePlanner()
+                }
+            }
         }
     }
 

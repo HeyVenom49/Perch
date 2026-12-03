@@ -151,7 +151,12 @@ struct SettingsView: View {
             icsError = "That doesn't look like a calendar link."
             return
         }
-        if !calendar.icsURLs.contains(url) { calendar.icsURLs.append(url) }
+        var final = url
+        if url.scheme?.lowercased() == "http", var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            c.scheme = "https"   // macOS blocks plain http downloads
+            final = c.url ?? url
+        }
+        if !calendar.icsURLs.contains(final) { calendar.icsURLs.append(final) }
         newICS = ""
         icsError = nil
     }
