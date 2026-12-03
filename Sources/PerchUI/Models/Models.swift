@@ -14,7 +14,8 @@ public enum Place: String, CaseIterable, Sendable {
     }
     /// ⌘1…⌘8
     public var shortcut: Int { Place.allCases.firstIndex(of: self)! + 1 }
-    public var height: CGFloat { self == .home ? 200 : 380 }
+    /// Full views use a fixed height; Home hugs its content (~205 pt, more with an alert).
+    public var height: CGFloat { self == .home ? 205 : 380 }
     /// Quiet words at the top right.
     public static let topWords: [Place] = [.notes, .clips, .shelf, .insights]
 
