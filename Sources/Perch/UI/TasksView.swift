@@ -26,7 +26,6 @@ struct TaskColumn: View {
     let tasks: [TaskItem]
     var focus: FocusState<String?>.Binding
     @Environment(PlannerStore.self) private var store
-    @ViewState private var draft = ""
     @ViewState private var dropTargeted = false
 
     var body: some View {
@@ -41,20 +40,7 @@ struct TaskColumn: View {
             }
             .padding(.horizontal, 12)
 
-            HStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: Theme.s(11), weight: .semibold)).foregroundStyle(Theme.amber)
-                TextField("Add task…", text: $draft)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: Theme.s(13)))
-                    .foregroundStyle(Theme.text)
-                    .focused(focus, equals: title)
-                    .onSubmit {
-                        if store.addTask(title: draft, day: day) != nil { draft = "" }
-                    }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Theme.surface, in: .rect(cornerRadius: 9))
-            .padding(.horizontal, 6)
+            AddTaskField(columnDay: day, focusKey: title, focus: focus)
 
             ScrollView {
                 LazyVStack(spacing: 1) {

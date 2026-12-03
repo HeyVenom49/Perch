@@ -12,6 +12,7 @@ import PerchCore
     private var alerts: AlertCenter!
     private let clips = ClipWatcher()
     private let music = MusicController()
+    private let dictation = Dictation()
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
@@ -20,6 +21,7 @@ import PerchCore
         let calendar = CalendarService()
         let clips = clips
         let music = music
+        let dictation = dictation
         self.calendar = calendar
         var engine: FocusEngine!
         var alertCenter: AlertCenter!
@@ -28,7 +30,7 @@ import PerchCore
             alertCenter = AlertCenter(store: store, calendar: calendar, controller: controller)
             return NotchRootView().environment(controller).environment(store).environment(engine)
                 .environment(calendar).environment(alertCenter).environment(clips)
-                .environment(music)
+                .environment(music).environment(dictation)
         }
         alerts = alertCenter
         music.onChange = { [weak self] in

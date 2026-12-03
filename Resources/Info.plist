@@ -14,6 +14,9 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCalendarsFullAccessUsageDescription</key><string>Perch shows your upcoming events in the notch and reminds you before meetings. It never changes your calendar.</string>
 	<key>NSDesktopFolderUsageDescription</key><string>Perch shows your new screenshots in Clips so you can drag them into other apps.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>Perch turns what you say into a task. Recognition happens on this Mac; audio is never sent anywhere.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Perch listens only while you hold the mic button on, to add a task by voice.</string>
+	<key>NSRemindersFullAccessUsageDescription</key><string>When Reminders sync is on, Perch keeps your tasks in a "Perch" list in Apple Reminders so they reach your iPhone and Apple Watch.</string>
 	<key>NSAppleEventsUsageDescription</key><string>Perch shows what's playing in Music or Spotify and lets you play, pause and skip from the notch.</string>
 </dict>
 </plist>
