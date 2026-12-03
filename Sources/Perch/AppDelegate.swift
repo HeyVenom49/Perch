@@ -8,15 +8,19 @@ import PerchCore
     private var hotKey: HotKey?
     private var focus: FocusEngine!
     private var settingsWindow: SettingsWindowController!
+    private var calendar: CalendarService!
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let store = store
+        let calendar = CalendarService()
+        self.calendar = calendar
         var engine: FocusEngine!
         notch = NotchController { controller in
             engine = FocusEngine(store: store, controller: controller)
             return NotchRootView().environment(controller).environment(store).environment(engine)
+                .environment(calendar)
         }
         focus = engine
         applyPanelSize()
