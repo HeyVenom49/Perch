@@ -3,8 +3,8 @@ import PerchCore
 
 /// Turns due meetings and task reminders into alerts: chime, notch card or full-screen banner, queue.
 @MainActor @Observable final class AlertCenter {
-    private(set) var current: PerchAlert?
-    private(set) var queue: [PerchAlert] = []
+    private var alertQueue = AlertQueue()
+    var current: PerchAlert? { alertQueue.current }
 
     var leadMinutes: Int {
         didSet {
@@ -47,23 +47,24 @@ import PerchCore
     }
 
     func tick() {
-        let new = scheduler.due(events: calendar.events, tasks: taskReminders ? store.data.tasks : [], now: Date())
-        guard !new.isEmpty else { return }
-        queue.append(contentsOf: new.filter { a in a.id != current?.id && !queue.contains { $0.id == a.id } })
-        if current == nil { advance() }
+        let now = Date()
+        let new = scheduler.due(events: calendar.events, tasks: taskReminders ? store.data.tasks : [], now: now)
+        if alertQueue.receive(new, now: now) {
+            present()
+        } else if alertQueue.expire(now: now) {
+            banner.hide()
+            current == nil ? closeIfWeOpened() : present()
+        }
     }
 
-    private func advance() {
-        guard !queue.isEmpty else {
-            if openedPanel { controller.close(); openedPanel = false }
-            return
-        }
-        let alert = queue.removeFirst()
-        current = alert
+    /// Shows the current alert: chime, then notch card, or a banner over a full-screen app.
+    private func present() {
+        guard let alert = current else { return }
         NSSound(named: "Glass")?.play()
+        banner.hide()
         let screen = NotchController.screenUnderPointer() ?? NotchController.homeScreen()
         if let screen, FullScreenDetector.isFullScreenAppFrontmost(on: screen) {
-            // Full screen: meetings get a small banner; task reminders only chime.
+            // Full screen: meetings get a small banner; task reminders only chime (and expire on their own).
             if case .meeting = alert.kind { banner.show(alert, on: screen) }
         } else if !controller.isOpen {
             controller.open(takeFocus: false)
@@ -71,10 +72,13 @@ import PerchCore
         }
     }
 
+    private func closeIfWeOpened() {
+        if openedPanel { controller.close(); openedPanel = false }
+    }
+
     func dismiss() {
         banner.hide()
-        current = nil
-        advance()
+        if alertQueue.dismiss(now: Date()) != nil { present() } else { closeIfWeOpened() }
     }
 
     func snooze(minutes: Int) {

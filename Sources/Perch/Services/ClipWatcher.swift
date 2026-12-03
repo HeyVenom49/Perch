@@ -1,10 +1,13 @@
 import AppKit
+import ImageIO
 import PerchCore
 
 /// Watches the clipboard (changeCount every 0.5 s) and the screenshot folder (every 2 s).
 /// History lives in memory only.
 @MainActor @Observable final class ClipWatcher {
     private(set) var history = ClipHistory()
+    /// Small previews made once at capture time (never decoded during view rendering).
+    private(set) var thumbnails: [UUID: NSImage] = [:]
     var enabled: Bool {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "clips.enabled")
@@ -24,8 +27,35 @@ import PerchCore
         if enabled { start() }
     }
 
-    func clear() { history.clear() }
-    func remove(_ id: UUID) { history.remove(id) }
+    func clear() { history.clear(); thumbnails.removeAll() }
+    func remove(_ id: UUID) { history.remove(id); thumbnails[id] = nil }
+
+    /// Adds to history and builds the preview for the new item.
+    private func record(_ content: Clip.Content, at date: Date, types: [String], isScreenshot: Bool = false) {
+        guard history.add(content, at: date, pasteboardTypes: types, isScreenshot: isScreenshot),
+              let clip = history.items.first else { return }
+        let live = Set(history.items.map(\.id))
+        thumbnails = thumbnails.filter { live.contains($0.key) }
+        switch content {
+        case .image(let d): thumbnails[clip.id] = Self.thumbnail(source: CGImageSourceCreateWithData(d as CFData, nil))
+        case .file(let u) where isScreenshot: thumbnails[clip.id] = Self.thumbnail(source: CGImageSourceCreateWithURL(u as CFURL, nil))
+        case .file(let u):
+            let icon = NSWorkspace.shared.icon(forFile: u.path)
+            icon.size = NSSize(width: 64, height: 64)
+            thumbnails[clip.id] = icon
+        default: break
+        }
+    }
+
+    static func thumbnail(source: CGImageSource?) -> NSImage? {
+        guard let source,
+              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 320,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+              ] as CFDictionary) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+    }
 
     /// Puts a clip back on the clipboard without re-capturing it.
     func copy(_ clip: Clip) {
@@ -79,7 +109,7 @@ import PerchCore
         } else {
             content = nil
         }
-        if let content { history.add(content, at: Date(), pasteboardTypes: types) }
+        if let content { record(content, at: Date(), types: types) }
     }
 
     static var screenshotFolder: URL {
@@ -100,7 +130,7 @@ import PerchCore
                   created >= shotsSince else { continue }
             seenShots.insert(url)
             if Self.isScreenCapture(url) || Self.looksLikeScreenshotName(url) {
-                history.add(.file(url), at: created, pasteboardTypes: [], isScreenshot: true)
+                record(.file(url), at: created, types: [], isScreenshot: true)
             }
         }
     }

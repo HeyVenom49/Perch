@@ -11,6 +11,10 @@ public struct PerchAlert: Hashable, Identifiable, Sendable {
     public var title: String
     public var fireAt: Date
     public var subjectTime: Date
+
+    public init(id: String, kind: Kind, title: String, fireAt: Date, subjectTime: Date) {
+        self.id = id; self.kind = kind; self.title = title; self.fireAt = fireAt; self.subjectTime = subjectTime
+    }
 }
 
 /// Decides which alerts are due. Each alert fires once; snoozed alerts come back once.

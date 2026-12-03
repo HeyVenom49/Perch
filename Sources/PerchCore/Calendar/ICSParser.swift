@@ -71,7 +71,6 @@ public enum ICSParser {
         // Overrides whose master is missing or whose occurrence wasn't generated still count on their own.
         for (uid, byStart) in overrides {
             for (s, o) in byStart where !usedOverrides.contains("\(uid)@\(s.timeIntervalSince1970)") {
-                if masters.contains(where: { $0.first("UID")?.value == uid && $0.first("RRULE") != nil }) { continue }
                 if let ev = makeEvent(o, id: "\(uid)@\(iso(s))", fallbackTitle: nil, calendarTitle: calendarTitle,
                                       sourceURL: sourceURL), overlaps(ev, window) {
                     out.append(ev)
@@ -139,31 +138,68 @@ public enum ICSParser {
 
     // MARK: Dates
 
+    /// Common Windows zone names (Outlook/Exchange ICS) → IANA.
+    static let windowsZones: [String: String] = [
+        "Dateline Standard Time": "Etc/GMT+12", "Hawaiian Standard Time": "Pacific/Honolulu",
+        "Alaskan Standard Time": "America/Anchorage", "Pacific Standard Time": "America/Los_Angeles",
+        "Mountain Standard Time": "America/Denver", "US Mountain Standard Time": "America/Phoenix",
+        "Central Standard Time": "America/Chicago", "Eastern Standard Time": "America/New_York",
+        "Atlantic Standard Time": "America/Halifax", "Newfoundland Standard Time": "America/St_Johns",
+        "E. South America Standard Time": "America/Sao_Paulo", "SA Pacific Standard Time": "America/Bogota",
+        "Argentina Standard Time": "America/Buenos_Aires", "Mexico Standard Time": "America/Mexico_City",
+        "Central Standard Time (Mexico)": "America/Mexico_City", "UTC": "UTC", "Coordinated Universal Time": "UTC",
+        "GMT Standard Time": "Europe/London", "Greenwich Standard Time": "Atlantic/Reykjavik",
+        "W. Europe Standard Time": "Europe/Berlin", "Romance Standard Time": "Europe/Paris",
+        "Central Europe Standard Time": "Europe/Budapest", "Central European Standard Time": "Europe/Warsaw",
+        "E. Europe Standard Time": "Europe/Chisinau", "FLE Standard Time": "Europe/Kiev",
+        "GTB Standard Time": "Europe/Bucharest", "Russian Standard Time": "Europe/Moscow",
+        "Turkey Standard Time": "Europe/Istanbul", "Israel Standard Time": "Asia/Jerusalem",
+        "South Africa Standard Time": "Africa/Johannesburg", "Egypt Standard Time": "Africa/Cairo",
+        "Arabian Standard Time": "Asia/Dubai", "Arab Standard Time": "Asia/Riyadh",
+        "Iran Standard Time": "Asia/Tehran", "Pakistan Standard Time": "Asia/Karachi",
+        "India Standard Time": "Asia/Kolkata", "Sri Lanka Standard Time": "Asia/Colombo",
+        "Nepal Standard Time": "Asia/Kathmandu", "Bangladesh Standard Time": "Asia/Dhaka",
+        "SE Asia Standard Time": "Asia/Bangkok", "China Standard Time": "Asia/Shanghai",
+        "Singapore Standard Time": "Asia/Singapore", "Taipei Standard Time": "Asia/Taipei",
+        "Tokyo Standard Time": "Asia/Tokyo", "Korea Standard Time": "Asia/Seoul",
+        "AUS Eastern Standard Time": "Australia/Sydney", "E. Australia Standard Time": "Australia/Brisbane",
+        "Cen. Australia Standard Time": "Australia/Adelaide", "W. Australia Standard Time": "Australia/Perth",
+        "New Zealand Standard Time": "Pacific/Auckland",
+    ]
+
     static func timeZone(for tzid: String?) -> TimeZone {
-        guard var id = tzid else { return .current }
+        guard var id = tzid?.trimmingCharacters(in: .whitespaces) else { return .current }
         if id.hasPrefix("/") { id.removeFirst() }
-        return TimeZone(identifier: id) ?? .current
+        if let tz = TimeZone(identifier: id) { return tz }
+        if let iana = windowsZones[id], let tz = TimeZone(identifier: iana) { return tz }
+        return .current
     }
 
+    /// Parses `yyyyMMdd` or `yyyyMMddTHHmmss[Z]` by hand (no DateFormatter per value — large feeds have thousands).
     static func parseDate(_ p: Prop) -> ICSDate? {
-        let v = p.value.trimmingCharacters(in: .whitespaces)
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        if p.params["VALUE"]?.uppercased() == "DATE" || (v.count == 8 && !v.contains("T")) {
-            f.timeZone = .current
-            f.dateFormat = "yyyyMMdd"
-            return f.date(from: v).map { ICSDate(date: $0, isDateOnly: true, timeZone: .current) }
+        let v = Array(p.value.trimmingCharacters(in: .whitespaces).utf8)
+        func num(_ r: Range<Int>) -> Int? {
+            guard r.upperBound <= v.count else { return nil }
+            var n = 0
+            for c in v[r] { guard c >= 48 && c <= 57 else { return nil }; n = n * 10 + Int(c - 48) }
+            return n
         }
-        if v.hasSuffix("Z") {
-            let utc = TimeZone(identifier: "UTC")!
-            f.timeZone = utc
-            f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
-            return f.date(from: v).map { ICSDate(date: $0, isDateOnly: false, timeZone: utc) }
+        guard let y = num(0..<4), let mo = num(4..<6), let d = num(6..<8) else { return nil }
+        let dateOnly = p.params["VALUE"]?.uppercased() == "DATE" || v.count == 8
+        let tz: TimeZone
+        var comps = DateComponents(year: y, month: mo, day: d)
+        if dateOnly {
+            tz = .current
+        } else {
+            guard v.count >= 15, v[8] == UInt8(ascii: "T"), let h = num(9..<11), let mi = num(11..<13),
+                  let sec = num(13..<15) else { return nil }
+            comps.hour = h; comps.minute = mi; comps.second = sec
+            tz = v.last == UInt8(ascii: "Z") ? TimeZone(identifier: "UTC")! : timeZone(for: p.params["TZID"])
         }
-        let tz = timeZone(for: p.params["TZID"])
-        f.timeZone = tz
-        f.dateFormat = "yyyyMMdd'T'HHmmss"
-        return f.date(from: v).map { ICSDate(date: $0, isDateOnly: false, timeZone: tz) }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = tz
+        guard (1...12).contains(mo), (1...31).contains(d), let date = cal.date(from: comps) else { return nil }
+        return ICSDate(date: date, isDateOnly: dateOnly, timeZone: tz)
     }
 
     static func parseDuration(_ s: String) -> TimeInterval? {
@@ -196,7 +232,7 @@ public enum ICSParser {
         return start.isDateOnly ? 86_400 : 0
     }
 
-    static func iso(_ d: Date) -> String { ISO8601DateFormatter().string(from: d) }
+    static func iso(_ d: Date) -> String { String(Int(d.timeIntervalSince1970)) }
 
     static func overlaps(_ e: CalendarEvent, _ w: DateInterval) -> Bool {
         e.end > e.start ? (e.end > w.start && e.start < w.end) : (e.start >= w.start && e.start < w.end)
@@ -237,6 +273,14 @@ public enum ICSParser {
             if kv.count == 2 { parts[kv[0].uppercased()] = kv[1].uppercased() }
         }
         let freq = parts["FREQ"] ?? "DAILY"
+        // Anything outside the supported subset shows only the first occurrence rather than wrong dates.
+        let supportedKeys: Set<String> = ["FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST", "BYDAY", "BYMONTHDAY"]
+        let supportedFreq = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].contains(freq)
+        let byDayOK = parts["BYDAY"] == nil || freq == "WEEKLY" || freq == "MONTHLY"
+        let byMonthDayOK = parts["BYMONTHDAY"] == nil || freq == "MONTHLY"
+        guard supportedFreq, byDayOK, byMonthDayOK, Set(parts.keys).isSubset(of: supportedKeys) else {
+            return start.date >= window.start.addingTimeInterval(-duration) && start.date < window.end ? [start.date] : []
+        }
         let interval = max(1, Int(parts["INTERVAL"] ?? "1") ?? 1)
         let count = parts["COUNT"].flatMap(Int.init)
         let until = parts["UNTIL"].flatMap { parseDate(Prop(name: "UNTIL", params: [:], value: $0))?.date }
@@ -263,10 +307,43 @@ public enum ICSParser {
         }
 
         let comps = cal.dateComponents([.hour, .minute, .second], from: start.date)
+        // Monthly rules by weekday ordinal (2TU, -1FR) or month day (1,15,-1).
+        let monthlyByDay: [(ordinal: Int, weekday: Int)] = freq == "MONTHLY" ? (parts["BYDAY"] ?? "")
+            .split(separator: ",").compactMap { item in
+                let s = String(item)
+                guard s.count >= 2, let wd = weekdays[String(s.suffix(2))] else { return nil }
+                let ord = Int(s.dropLast(2)) ?? 0
+                return (ord, wd)
+            } : []
+        let monthDays: [Int] = (parts["BYMONTHDAY"] ?? "").split(separator: ",").compactMap { Int($0) }
+
         var k = 0
         while k < maxIterations {
             defer { k += 1 }
             switch freq {
+            case "MONTHLY" where !monthlyByDay.isEmpty || !monthDays.isEmpty:
+                guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: start.date)),
+                      let thisMonth = cal.date(byAdding: .month, value: k * interval, to: monthStart),
+                      let dayCount = cal.range(of: .day, in: .month, for: thisMonth)?.count else { return out }
+                var days = Set<Int>()
+                for md in monthDays {
+                    let day = md > 0 ? md : dayCount + md + 1
+                    if (1...dayCount).contains(day) { days.insert(day) }
+                }
+                for (ord, wd) in monthlyByDay {
+                    let matching = (1...dayCount).filter { day in
+                        cal.component(.weekday, from: cal.date(byAdding: .day, value: day - 1, to: thisMonth)!) == wd
+                    }
+                    if ord == 0 { days.formUnion(matching) }
+                    else if ord > 0, ord <= matching.count { days.insert(matching[ord - 1]) }
+                    else if ord < 0, -ord <= matching.count { days.insert(matching[matching.count + ord]) }
+                }
+                for day in days.sorted() {
+                    guard let dayDate = cal.date(byAdding: .day, value: day - 1, to: thisMonth),
+                          let d = cal.date(bySettingHour: comps.hour ?? 0, minute: comps.minute ?? 0,
+                                           second: comps.second ?? 0, of: dayDate) else { continue }
+                    if !accept(d) { return out }
+                }
             case "WEEKLY" where !byDay.isEmpty:
                 guard let weekStart = cal.dateInterval(of: .weekOfYear, for: start.date)?.start,
                       let thisWeek = cal.date(byAdding: .weekOfYear, value: k * interval, to: weekStart) else { return out }

@@ -94,9 +94,14 @@ import PerchCore
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     throw URLError(.badServerResponse)
                 }
-                let text = String(decoding: data, as: UTF8.self)
-                let title = Self.calendarName(in: text) ?? url.host() ?? "Calendar"
-                icsEvents[url] = ICSParser.parse(text, calendarTitle: title, sourceURL: url, window: w)
+                let fallback = url.host() ?? "Calendar"
+                // Parsing a large feed is CPU work; keep it off the main thread.
+                let parsed = await Task.detached(priority: .utility) {
+                    let text = String(decoding: data, as: UTF8.self)
+                    return ICSParser.parse(text, calendarTitle: CalendarService.calendarName(in: text) ?? fallback,
+                                           sourceURL: url, window: w)
+                }.value
+                icsEvents[url] = parsed
                 lastICSError[url] = nil
             } catch {
                 lastICSError[url] = error.localizedDescription   // keep the last good copy
@@ -110,7 +115,7 @@ import PerchCore
         events = (ekEvents + icsEvents.values.flatMap { $0 }).sorted { $0.start < $1.start }
     }
 
-    static func calendarName(in ics: String) -> String? {
+    nonisolated static func calendarName(in ics: String) -> String? {
         for line in ics.split(whereSeparator: \.isNewline) where line.hasPrefix("X-WR-CALNAME:") {
             let name = line.dropFirst("X-WR-CALNAME:".count).trimmingCharacters(in: .whitespaces)
             return name.isEmpty ? nil : name

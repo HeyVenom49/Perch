@@ -127,8 +127,21 @@ import PerchCore
     /// Runs `tell application … <body>` on a background queue; never launches a player that isn't running.
     private func run(_ app: PlayerApp, _ body: String, completion: @escaping @MainActor (NSAppleEventDescriptor?) -> Void) {
         guard Self.isRunning(app) else { completion(nil); return }
-        let source = "tell application id \"\(app.rawValue)\"\n\(body)\nend tell"
+        // The `is running` guard inside the script closes the gap between this check and execution:
+        // a player that quits meanwhile is never relaunched.
+        let source = """
+        if application id "\(app.rawValue)" is running then
+        tell application id "\(app.rawValue)"
+        \(body)
+        end tell
+        end if
+        """
+        let bundleID = app.rawValue
         scriptQueue.async {
+            guard !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty else {
+                DispatchQueue.main.async { MainActor.assumeIsolated { completion(nil) } }
+                return
+            }
             var error: NSDictionary?
             let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
             if let error { NSLog("Perch AppleScript (\(app.rawValue)): \(error)") }

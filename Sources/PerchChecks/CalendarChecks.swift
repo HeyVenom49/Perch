@@ -228,3 +228,99 @@ func ev(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> C
         expect(CalendarQueries.next([], now: now) == nil, "none")
     }
 }
+
+@MainActor func runCalendarFixChecks() {
+    suite("ICS override moved into window from outside") {
+        let w = DateInterval(start: utc("2026-12-04 00:00"), end: utc("2026-12-18 00:00"))
+        let e = parse("""
+        BEGIN:VEVENT
+        UID:o1
+        SUMMARY:Review
+        DTSTART:20261201T100000Z
+        DTEND:20261201T110000Z
+        RRULE:FREQ=DAILY;COUNT=3
+        END:VEVENT
+        BEGIN:VEVENT
+        UID:o1
+        RECURRENCE-ID:20261202T100000Z
+        SUMMARY:Review (moved)
+        DTSTART:20261205T100000Z
+        DTEND:20261205T110000Z
+        END:VEVENT
+        """, window: w)
+        expectEqual(e.map(\.title), ["Review (moved)"])
+    }
+    suite("ICS monthly nth weekday") {
+        let e = parse("""
+        BEGIN:VEVENT
+        UID:n1
+        SUMMARY:Board
+        DTSTART:20261208T090000Z
+        DTEND:20261208T100000Z
+        RRULE:FREQ=MONTHLY;BYDAY=2TU;COUNT=3
+        END:VEVENT
+        """)
+        expectEqual(e.map(\.start), [utc("2026-12-08 09:00"), utc("2027-01-12 09:00"), utc("2027-02-09 09:00")])
+    }
+    suite("ICS monthly last friday") {
+        let e = parse("""
+        BEGIN:VEVENT
+        UID:n2
+        SUMMARY:Retro
+        DTSTART:20261225T090000Z
+        DTEND:20261225T100000Z
+        RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=2
+        END:VEVENT
+        """)
+        expectEqual(e.map(\.start), [utc("2026-12-25 09:00"), utc("2027-01-29 09:00")])
+    }
+    suite("ICS monthly by month day") {
+        let e = parse("""
+        BEGIN:VEVENT
+        UID:n3
+        SUMMARY:Pay
+        DTSTART:20261201T090000Z
+        DTEND:20261201T091500Z
+        RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15;COUNT=3
+        END:VEVENT
+        """)
+        expectEqual(e.map(\.start), [utc("2026-12-01 09:00"), utc("2026-12-15 09:00"), utc("2027-01-01 09:00")])
+    }
+    suite("ICS unsupported rule shows only first occurrence") {
+        let e = parse("""
+        BEGIN:VEVENT
+        UID:x1
+        SUMMARY:Odd
+        DTSTART:20261201T090000Z
+        DTEND:20261201T091500Z
+        RRULE:FREQ=YEARLY;BYMONTH=1,6;BYSETPOS=-1;BYDAY=MO
+        END:VEVENT
+        BEGIN:VEVENT
+        UID:x2
+        SUMMARY:Hourly
+        DTSTART:20261201T090000Z
+        DTEND:20261201T091500Z
+        RRULE:FREQ=HOURLY;COUNT=5
+        END:VEVENT
+        """)
+        expectEqual(e.map(\.title), ["Hourly", "Odd"])
+    }
+    suite("ICS Windows time zone names") {
+        let e = parse("""
+        BEGIN:VEVENT
+        UID:tz1
+        SUMMARY:Outlook
+        DTSTART;TZID=Pacific Standard Time:20261204T090000
+        DTEND;TZID=Pacific Standard Time:20261204T100000
+        END:VEVENT
+        BEGIN:VEVENT
+        UID:tz2
+        SUMMARY:India
+        DTSTART;TZID=India Standard Time:20261204T090000
+        DTEND;TZID=India Standard Time:20261204T100000
+        END:VEVENT
+        """)
+        expectEqual(e.first { $0.title == "Outlook" }?.start, utc("2026-12-04 17:00"))
+        expectEqual(e.first { $0.title == "India" }?.start, utc("2026-12-04 03:30"))
+    }
+}

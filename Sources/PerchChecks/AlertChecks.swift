@@ -80,3 +80,44 @@ func timedTask(_ title: String, day: String, hour: Int, minute: Int, done: Bool 
         expectEqual(s.due(events: [meeting], tasks: [], now: local("2026-12-04 09:50")).count, 1)
     }
 }
+
+func alert(_ id: String, at s: String) -> PerchAlert {
+    PerchAlert(id: id, kind: .task(taskID: UUID()), title: id, fireAt: local(s), subjectTime: local(s))
+}
+
+@MainActor func runAlertQueueChecks() {
+    suite("new alert is never swallowed by an ignored one") {
+        var q = AlertQueue()
+        expect(q.receive([alert("a", at: "2026-12-04 09:00")], now: local("2026-12-04 09:00")), "show a")
+        expectEqual(q.current?.id, "a")
+        expect(q.receive([alert("b", at: "2026-12-04 09:03")], now: local("2026-12-04 09:03")), "show b")
+        expectEqual(q.current?.id, "b")
+        expectEqual(q.pending.map(\.id), ["a"], "a kept for later")
+        expectEqual(q.dismiss(now: local("2026-12-04 09:04"))?.id, "a", "a comes back after b")
+    }
+    suite("ignored alerts expire") {
+        var q = AlertQueue()
+        _ = q.receive([alert("a", at: "2026-12-04 09:00")], now: local("2026-12-04 09:00"))
+        expect(!q.expire(now: local("2026-12-04 09:09")), "still fresh")
+        expect(q.expire(now: local("2026-12-04 09:10")), "expired")
+        expect(q.current == nil, "gone")
+        _ = q.receive([alert("b", at: "2026-12-04 10:00")], now: local("2026-12-04 10:00"))
+        _ = q.receive([alert("c", at: "2026-12-04 10:20")], now: local("2026-12-04 10:20"))
+        expect(q.dismiss(now: local("2026-12-04 10:21")) == nil, "stale b dropped, not re-shown")
+    }
+    suite("simultaneous alerts queue in order") {
+        var q = AlertQueue()
+        _ = q.receive([alert("a", at: "2026-12-04 09:00"), alert("b", at: "2026-12-04 09:00")], now: local("2026-12-04 09:00"))
+        expectEqual(q.current?.id, "a")
+        expectEqual(q.dismiss(now: local("2026-12-04 09:01"))?.id, "b")
+        expect(q.dismiss(now: local("2026-12-04 09:02")) == nil, "empty")
+    }
+    suite("duplicate receive ignored") {
+        var q = AlertQueue()
+        let a = alert("a", at: "2026-12-04 09:00")
+        _ = q.receive([a], now: local("2026-12-04 09:00"))
+        expect(!q.receive([a], now: local("2026-12-04 09:00")), "no change")
+        expect(q.pending.isEmpty, "not queued twice")
+    }
+}
+

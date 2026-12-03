@@ -75,7 +75,7 @@ struct SettingsView: View {
                 Toggle("Keep recent copies and screenshots",
                        isOn: Binding(get: { clips.enabled }, set: { clips.enabled = $0 }))
                 Button("Clear history") { clips.clear() }
-                Text("Clips stay in memory only and are never saved to disk. Password managers' copies are skipped.")
+                Text("Clip history is kept in memory only and is gone when Perch quits. Images you attach to a task are saved in Perch's data folder. Copies that password managers mark as private are skipped.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Data") {

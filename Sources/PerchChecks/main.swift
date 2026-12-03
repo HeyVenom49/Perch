@@ -14,6 +14,8 @@ MainActor.assumeIsolated {
     runAlertChecks()
     runClipChecks()
     runMusicChecks()
+    runCalendarFixChecks()
+    runAlertQueueChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

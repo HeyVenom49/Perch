@@ -127,6 +127,7 @@ struct ClipsView: View {
 
 struct ClipCard: View {
     let clip: Clip
+    @Environment(ClipWatcher.self) private var clips
     @ViewState private var hovering = false
 
     var body: some View {
@@ -165,16 +166,17 @@ struct ClipCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(8).background(Theme.surface)
-        case .image(let d):
-            if let img = NSImage(data: d) {
-                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
-            }
-        case .file(let u):
-            if let img = NSImage(contentsOf: u), clip.isScreenshot {
-                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+        case .image, .file:
+            if let thumb = clips.thumbnails[clip.id] {
+                if case .file = clip.content, !clip.isScreenshot {
+                    Image(nsImage: thumb).resizable().aspectRatio(contentMode: .fit)
+                        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.surface)
+                } else {
+                    Image(nsImage: thumb).resizable().aspectRatio(contentMode: .fill)
+                }
             } else {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: u.path)).resizable().aspectRatio(contentMode: .fit)
-                    .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.surface)
+                Image(systemName: "photo").foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.surface)
             }
         }
     }
