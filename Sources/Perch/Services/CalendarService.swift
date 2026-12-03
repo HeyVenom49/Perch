@@ -9,13 +9,22 @@ import PerchCore
     private(set) var events: [CalendarEvent] = []
     private(set) var access: Access = .notDetermined
     private(set) var lastICSError: [URL: String] = [:]
-    /// Private calendar links contain secret tokens, so they're kept in the Keychain.
+    /// Private calendar links contain secret tokens, so they're kept in the Keychain. If the Keychain
+    /// can't be used (locked, access denied), they stay in Perch's settings instead of being lost.
     var icsURLs: [URL] {
         didSet {
-            Keychain.set(icsURLs.map(\.absoluteString).joined(separator: "\n"), for: "calendar.icsURLs")
+            let joined = icsURLs.map(\.absoluteString).joined(separator: "\n")
+            if !keychainUnreadable, Keychain.set(joined, for: Self.account) {
+                UserDefaults.standard.removeObject(forKey: Self.legacyKey)
+            } else {
+                UserDefaults.standard.set(icsURLs.map(\.absoluteString), forKey: Self.legacyKey)
+            }
             Task { await refresh() }
         }
     }
+    @ObservationIgnored private var keychainUnreadable = false
+    static let account = "calendar.icsURLs"
+    static let legacyKey = "calendar.icsURLs"
 
     static let windowDays = 14
 
@@ -27,12 +36,22 @@ import PerchCore
     @ObservationIgnored private var refreshAgain = false
 
     init() {
-        // Move links saved by older versions out of UserDefaults into the Keychain.
-        if let legacy = UserDefaults.standard.stringArray(forKey: "calendar.icsURLs") {
-            Keychain.set(legacy.joined(separator: "\n"), for: "calendar.icsURLs")
-            UserDefaults.standard.removeObject(forKey: "calendar.icsURLs")
+        // Links saved by older versions (or kept here when the Keychain failed) move into the Keychain
+        // only after a verified write; a Keychain read error never empties the list.
+        let legacy = UserDefaults.standard.stringArray(forKey: Self.legacyKey)
+        var loaded: [String] = []
+        switch Keychain.read(Self.account) {
+        case .value(let v): loaded = v.split(separator: "\n").map(String.init)
+        case .notFound: break
+        case .failed: keychainUnreadable = true
         }
-        icsURLs = (Keychain.get("calendar.icsURLs") ?? "").split(separator: "\n").compactMap { URL(string: String($0)) }
+        if let legacy {
+            loaded = Array(NSOrderedSet(array: loaded + legacy)) as? [String] ?? loaded + legacy
+            if !keychainUnreadable, Keychain.set(loaded.joined(separator: "\n"), for: Self.account) {
+                UserDefaults.standard.removeObject(forKey: Self.legacyKey)
+            }
+        }
+        icsURLs = loaded.compactMap(URL.init(string:))
         updateAccess()
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadEventKit() }
@@ -65,7 +84,12 @@ import PerchCore
 
     /// One refresh at a time; a request during a refresh runs once more afterwards (newest wins).
     func refresh() async {
-        if refreshing { refreshAgain = true; return }
+        if refreshing {
+            // Wait for the refresh in flight (and the re-run it now owes), so callers see fresh events.
+            refreshAgain = true
+            while refreshing { try? await Task.sleep(for: .milliseconds(50)) }
+            return
+        }
         refreshing = true
         repeat {
             refreshAgain = false

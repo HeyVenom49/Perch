@@ -22,7 +22,6 @@ import PerchCore
     func handle(_ url: URL) {
         // If you were typing in Perch itself, keep focus there afterwards.
         let perchHadFocus = controller.panel.isKeyWindow
-            || NSApp.windows.contains { $0.isKeyWindow && $0.styleMask.contains(.titled) }
         guard let command = PerchCommand.parse(url) else {
             NSLog("Perch: ignored URL \(url.absoluteString)")
             return

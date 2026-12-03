@@ -72,13 +72,17 @@ import PerchCore
             controller.open(takeFocus: false)
             openedPanel = true
             openCountWhenOpened = controller.openCount
+        } else {
+            controller.holdOpen()   // open by hover: don't let it close on leave while the card is showing
         }
     }
 
     /// Closes the panel only if the alert opened it and you haven't since opened it yourself or clicked into it.
     private func closeIfWeOpened() {
         defer { openedPanel = false }
-        guard openedPanel, controller.openCount == openCountWhenOpened, !controller.panel.isKeyWindow else { return }
+        // Clicking the card's own buttons makes the panel key, so "took over" is judged by a fresh
+        // click-on-notch / ⌥N open (openCount), not by key status.
+        guard openedPanel, controller.openCount == openCountWhenOpened else { return }
         controller.close()
     }
 
@@ -87,7 +91,9 @@ import PerchCore
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if self.controller.isOpen { self.banner.hide() }   // the card in the panel takes over
+                    // The card in the panel takes over, but only when the panel can actually be seen.
+                    if self.controller.isOpen, let screen = NotchController.screenUnderPointer() ?? NotchController.homeScreen(),
+                       !FullScreenDetector.isFullScreenAppFrontmost(on: screen) { self.banner.hide() }
                     self.watchPanel()
                 }
             }

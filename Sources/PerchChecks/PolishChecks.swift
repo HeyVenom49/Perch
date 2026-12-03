@@ -90,3 +90,19 @@ import PerchCore
         expectEqual(makeStore(clock, url: url).note(for: store.today), "typing…", "flush writes it")
     }
 }
+
+@MainActor func runSharedAttachmentChecks() {
+    suite("a clip file shared by two tasks survives deleting one") {
+        let url = tempFileURL()
+        let store = PlannerStore(file: PlannerFile(url: url))
+        try FileManager.default.createDirectory(at: store.attachmentsDirectory, withIntermediateDirectories: true)
+        let shared = store.attachmentsDirectory.appendingPathComponent("clip-shared.png")
+        try Data("img".utf8).write(to: shared)
+        let a = store.addTask(title: "a", day: nil)!, b = store.addTask(title: "b", day: nil)!
+        for t in [a, b] { store.updateTask(t.id) { $0.attachments = [Attachment(kind: .file, url: shared, title: "clip")] } }
+        store.deleteTask(a.id)
+        expect(FileManager.default.fileExists(atPath: shared.path), "still used by b")
+        store.updateTask(b.id) { $0.attachments = [] }
+        expect(!FileManager.default.fileExists(atPath: shared.path), "deleted once nobody uses it")
+    }
+}

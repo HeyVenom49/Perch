@@ -13,6 +13,7 @@ private final class NoiseRenderer: @unchecked Sendable {
     private var fadeTimer: Timer?
     private(set) var current: NoiseGenerator.Sound?
     private var targetVolume: Float = 0.5
+    private var restarts: [Date] = []
 
     func play(_ sound: NoiseGenerator.Sound, volume: Float) {
         targetVolume = volume
@@ -58,6 +59,10 @@ private final class NoiseRenderer: @unchecked Sendable {
             MainActor.assumeIsolated {
                 guard let self, let engine = self.engine, source == ObjectIdentifier(engine),
                       let sound = self.current, self.fadeDone == nil else { return }
+                // At most 3 restarts per 10 s, so a flapping device can't loop us.
+                let now = Date()
+                self.restarts = self.restarts.filter { now.timeIntervalSince($0) < 10 } + [now]
+                guard self.restarts.count <= 3 else { return }
                 let volume = self.targetVolume
                 self.teardown()
                 self.play(sound, volume: volume)

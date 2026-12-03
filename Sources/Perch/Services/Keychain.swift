@@ -5,22 +5,35 @@ import Security
 enum Keychain {
     static let service = "local.perch.app"
 
-    static func set(_ value: String, for account: String) {
+    enum Read: Equatable { case value(String), notFound, failed(OSStatus) }
+
+    /// Writes and reads back; returns false if the Keychain refused (locked, denied).
+    @discardableResult
+    static func set(_ value: String, for account: String) -> Bool {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                    kSecAttrService as String: service, kSecAttrAccount as String: account]
-        SecItemDelete(base as CFDictionary)
-        guard !value.isEmpty else { return }
-        var add = base
-        add[kSecValueData as String] = Data(value.utf8)
-        SecItemAdd(add as CFDictionary, nil)
+        if value.isEmpty {
+            let st = SecItemDelete(base as CFDictionary)
+            return st == errSecSuccess || st == errSecItemNotFound
+        }
+        let data = Data(value.utf8)
+        var st = SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if st == errSecItemNotFound {
+            var add = base
+            add[kSecValueData as String] = data
+            st = SecItemAdd(add as CFDictionary, nil)
+        }
+        return st == errSecSuccess && read(account) == .value(value)
     }
 
-    static func get(_ account: String) -> String? {
+    static func read(_ account: String) -> Read {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let st = SecItemCopyMatching(query as CFDictionary, &out)
+        if st == errSecItemNotFound { return .notFound }
+        guard st == errSecSuccess, let data = out as? Data, let s = String(data: data, encoding: .utf8) else { return .failed(st) }
+        return .value(s)
     }
 }

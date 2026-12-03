@@ -31,7 +31,7 @@ struct NotesView: View {
             .frame(width: 130)
 
             ZStack(alignment: .bottomTrailing) {
-                if controller.hasKeyboard {
+                if controller.hasKeyboard || controller.hadKeyboardThisOpen {
                 NoteTextView(
                     text: Binding(get: { store.note(for: day) }, set: { store.setNote($0, for: day) }),
                     fontSize: Theme.s(13),

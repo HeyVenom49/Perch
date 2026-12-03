@@ -91,8 +91,9 @@ import Observation
     }
 
     public func deleteTask(_ id: UUID) {
-        removeOwnedFiles(data.tasks.first { $0.id == id }?.attachments ?? [])
+        let attachments = data.tasks.first { $0.id == id }?.attachments ?? []
         data.tasks.removeAll { $0.id == id }
+        removeOwnedFiles(attachments)
         save()
     }
 
@@ -146,10 +147,12 @@ import Observation
     /// Folder for files Perch itself creates for attachments (e.g. saved clip images).
     public var attachmentsDirectory: URL { file.url.deletingLastPathComponent().appendingPathComponent("attachments", isDirectory: true) }
 
-    /// Deletes attachment files Perch created (never the user's own files).
+    /// Deletes attachment files Perch created (never the user's own files), once no task still uses them.
     func removeOwnedFiles(_ attachments: [Attachment]) {
         let dir = attachmentsDirectory.standardizedFileURL.path + "/"
-        for a in attachments where a.kind == .file && a.url.isFileURL && a.url.standardizedFileURL.path.hasPrefix(dir) {
+        let stillUsed = Set(data.tasks.flatMap(\.attachments).map { $0.url.standardizedFileURL.path })
+        for a in attachments where a.kind == .file && a.url.isFileURL && a.url.standardizedFileURL.path.hasPrefix(dir)
+            && !stillUsed.contains(a.url.standardizedFileURL.path) {
             try? FileManager.default.removeItem(at: a.url)
         }
     }

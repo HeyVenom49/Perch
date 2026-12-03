@@ -82,6 +82,12 @@ import PerchCore
 
     func syncNow() async {
         guard enabled, EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return }
+        // If Perch couldn't load your data it starts empty and won't save; syncing then would look like
+        // "everything was deleted in Perch" and empty the Reminders list.
+        guard !planner.isReadOnly else {
+            status = "Sync paused: Perch couldn't load your data file, so it isn't changing Reminders."
+            return
+        }
         if running { again = true; return }
         running = true
         defer {
