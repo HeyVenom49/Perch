@@ -4,7 +4,12 @@ import PerchCore
 
 struct SettingsView: View {
     let store: PlannerStore
+    let calendar: CalendarService
+    let alerts: AlertCenter
+    let clips: ClipWatcher
     let onPreview: () -> Void
+    @ViewState private var newICS = ""
+    @ViewState private var icsError: String?
     @Bindable private var settings = AppSettings.shared
     @ViewState private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @ViewState private var loginError: String?
@@ -28,6 +33,51 @@ struct SettingsView: View {
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
                 LabeledContent("Shortcut", value: "⌥N")
             }
+            Section("Alerts") {
+                Stepper(value: Binding(get: { alerts.leadMinutes }, set: { alerts.leadMinutes = $0 }), in: 0...15) {
+                    Text(alerts.leadMinutes == 0 ? "Meeting alerts: when they start"
+                                                 : "Meeting alerts: \(alerts.leadMinutes) min before")
+                }
+                Toggle("Remind me when timed tasks are due",
+                       isOn: Binding(get: { alerts.taskReminders }, set: { alerts.taskReminders = $0 }))
+            }
+            Section("Calendar") {
+                LabeledContent("Apple Calendar") {
+                    switch calendar.access {
+                    case .granted: Text("Connected").foregroundStyle(.secondary)
+                    case .notDetermined: Button("Connect") { Task { await calendar.requestAccess() } }
+                    case .denied:
+                        Button("Open Privacy Settings") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+                        }
+                    }
+                }
+                ForEach(calendar.icsURLs, id: \.self) { url in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(url.host() ?? url.absoluteString).lineLimit(1)
+                            if let err = calendar.lastICSError[url] {
+                                Text(err).font(.caption).foregroundStyle(.red).lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        Button("Remove") { calendar.icsURLs.removeAll { $0 == url } }
+                    }
+                }
+                HStack {
+                    TextField("Calendar link (https:// or webcal://)", text: $newICS).onSubmit(addICS)
+                    Button("Add", action: addICS)
+                }
+                if let icsError { Text(icsError).font(.caption).foregroundStyle(.red) }
+                Button("Refresh now") { Task { await calendar.refresh() } }
+            }
+            Section("Clips") {
+                Toggle("Keep recent copies and screenshots",
+                       isOn: Binding(get: { clips.enabled }, set: { clips.enabled = $0 }))
+                Button("Clear history") { clips.clear() }
+                Text("Clips stay in memory only and are never saved to disk. Password managers' copies are skipped.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Data") {
                 HStack {
                     Button("Export data…", action: export)
@@ -44,6 +94,18 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 420)
         .fixedSize()
+    }
+
+    private func addICS() {
+        let raw = newICS.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: raw), ["http", "https", "webcal"].contains(url.scheme?.lowercased() ?? ""),
+              url.host() != nil else {
+            icsError = "That doesn't look like a calendar link."
+            return
+        }
+        if !calendar.icsURLs.contains(url) { calendar.icsURLs.append(url) }
+        newICS = ""
+        icsError = nil
     }
 
     private func setLogin(_ on: Bool) {

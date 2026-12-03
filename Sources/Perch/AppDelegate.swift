@@ -46,7 +46,7 @@ import PerchCore
         NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.store.dayToken += 1 }
         }
-        settingsWindow = SettingsWindowController(store: store) { [weak self] in self?.notch.open() }
+        settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips) { [weak self] in self?.notch.open() }
         buildStatusItem()
     }
 

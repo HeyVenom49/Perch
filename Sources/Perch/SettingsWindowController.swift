@@ -5,16 +5,24 @@ import PerchCore
 @MainActor final class SettingsWindowController {
     private var window: NSWindow?
     private let store: PlannerStore
+    private let calendar: CalendarService
+    private let alerts: AlertCenter
+    private let clips: ClipWatcher
     private let onPreview: () -> Void
 
-    init(store: PlannerStore, onPreview: @escaping () -> Void) {
+    init(store: PlannerStore, calendar: CalendarService, alerts: AlertCenter, clips: ClipWatcher,
+         onPreview: @escaping () -> Void) {
         self.store = store
+        self.calendar = calendar
+        self.alerts = alerts
+        self.clips = clips
         self.onPreview = onPreview
     }
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(store: store, onPreview: onPreview))
+            let host = NSHostingController(rootView: SettingsView(store: store, calendar: calendar, alerts: alerts, clips: clips,
+                                                                onPreview: onPreview))
             let w = NSWindow(contentViewController: host)
             w.title = "Perch Settings"
             w.styleMask = [.titled, .closable]
