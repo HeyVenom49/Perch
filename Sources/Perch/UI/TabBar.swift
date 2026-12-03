@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum PanelTab: String, CaseIterable, Identifiable {
-    case today, notes, focus, calendar, clips, music
+    case today, notes, focus, calendar, clips, music, insights
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -11,6 +11,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .calendar: "calendar"
         case .clips: "paperclip"
         case .music: "music.note"
+        case .insights: "chart.bar"
         }
     }
     var title: String {
@@ -21,6 +22,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .calendar: "Calendar"
         case .clips: "Clips"
         case .music: "Music"
+        case .insights: "Insights"
         }
     }
     var index: Int { Self.allCases.firstIndex(of: self)! }

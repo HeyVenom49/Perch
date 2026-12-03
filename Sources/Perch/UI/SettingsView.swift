@@ -7,6 +7,7 @@ struct SettingsView: View {
     let calendar: CalendarService
     let alerts: AlertCenter
     let clips: ClipWatcher
+    let prompts: DayPrompts
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -40,6 +41,10 @@ struct SettingsView: View {
                 }
                 Toggle("Remind me when timed tasks are due",
                        isOn: Binding(get: { alerts.taskReminders }, set: { alerts.taskReminders = $0 }))
+            }
+            Section("Your day") {
+                Toggle("Offer Plan my day each morning and Wrap up each evening",
+                       isOn: Binding(get: { prompts.enabled }, set: { prompts.enabled = $0 }))
             }
             Section("Calendar") {
                 LabeledContent("Apple Calendar") {

@@ -5,18 +5,44 @@ import PerchCore
 struct TasksView: View {
     @Environment(PlannerStore.self) private var store
     @Environment(NotchController.self) private var controller
+    @Environment(DayPrompts.self) private var prompts
+    @AppStorage("tasks.mode") private var mode = "day"
     @FocusState private var focusedColumn: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            TaskColumn(title: "Today", day: store.today, tasks: store.todayTasks(), focus: $focusedColumn)
-                .frame(maxWidth: .infinity)
-            Rectangle().fill(Theme.hairline).frame(width: 1).padding(.vertical, 4)
-            TaskColumn(title: "Inbox", day: nil, tasks: store.inboxTasks(), focus: $focusedColumn)
-                .frame(width: 220)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Picker("", selection: $mode) {
+                    Text("Day").tag("day")
+                    Text("Week").tag("week")
+                }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small).frame(width: 110)
+                Spacer()
+                Button { prompts.show(.plan) } label: {
+                    Label("Plan my day", systemImage: "sun.horizon").font(.system(size: Theme.s(11), weight: .medium))
+                }.buttonStyle(.plain).foregroundStyle(Theme.secondary)
+                Button { prompts.show(.wrapUp) } label: {
+                    Label("Wrap up", systemImage: "moon.stars").font(.system(size: Theme.s(11), weight: .medium))
+                }.buttonStyle(.plain).foregroundStyle(Theme.secondary)
+            }
+            .padding(.horizontal, 6)
+            if let kind = prompts.active {
+                DayPromptCard(kind: kind).padding(.horizontal, 6)
+            }
+            if mode == "week" {
+                WeekView(focus: $focusedColumn)
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    TaskColumn(title: "Today", day: store.today, tasks: store.todayTasks(), focus: $focusedColumn)
+                        .frame(maxWidth: .infinity)
+                    Rectangle().fill(Theme.hairline).frame(width: 1).padding(.vertical, 4)
+                    TaskColumn(title: "Inbox", day: nil, tasks: store.inboxTasks(), focus: $focusedColumn)
+                        .frame(width: 220)
+                }
+            }
         }
-        .onAppear { focusedColumn = "Today" }
-        .onChange(of: controller.openCount) { focusedColumn = "Today" }
+        .onAppear { focusedColumn = mode == "week" ? "Inbox" : "Today"; prompts.panelOpened() }
+        .onChange(of: controller.openCount) { focusedColumn = mode == "week" ? "Inbox" : "Today"; prompts.panelOpened() }
     }
 }
 

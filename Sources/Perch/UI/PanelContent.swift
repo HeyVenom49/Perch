@@ -39,6 +39,7 @@ struct PanelContent: View {
                 case .calendar: CalendarView()
                 case .clips: ClipsView()
                 case .music: MusicView()
+                case .insights: InsightsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
