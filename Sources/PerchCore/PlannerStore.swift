@@ -92,6 +92,12 @@ import Observation
 
     // MARK: Saving
 
+    /// Applies a change to the data and saves it.
+    func mutateData(_ change: (inout PlannerData) -> Void) {
+        change(&data)
+        save()
+    }
+
     func save() {
         do { try file.save(data) } catch {
             lastError = "Couldn't save your changes: \(error.localizedDescription)"
