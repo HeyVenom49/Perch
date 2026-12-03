@@ -1,0 +1,48 @@
+import Foundation
+import PerchCore
+
+/// UI wording for dates and times (sentence case, no "·" joins).
+public enum Format {
+    static func formatter(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = format
+        return f
+    }
+
+    /// "Thursday 4 December"
+    public static func homeDate(_ d: Date) -> String { formatter("EEEE d MMMM").string(from: d) }
+
+    /// "14:30 – 15:00"
+    public static func timeRange(_ s: Date, _ e: Date) -> String {
+        let f = formatter("HH:mm")
+        return "\(f.string(from: s)) – \(f.string(from: e))"
+    }
+
+    /// "Now", "In 1 min", "In 3 h 48 min", "Ended", "Tomorrow", "Saturday".
+    public static func relative(to start: Date, end: Date, now: Date, calendar: Calendar = .current) -> String {
+        if now >= end { return "Ended" }
+        if start <= now { return "Now" }
+        let startDay = DayKey(start, calendar: calendar), today = DayKey(now, calendar: calendar)
+        if startDay != today {
+            return startDay == today.adding(days: 1, calendar: calendar) ? "Tomorrow" : formatter("EEEE").string(from: start)
+        }
+        let minutes = Int((start.timeIntervalSince(now) / 60).rounded(.up))
+        if minutes < 60 { return "In \(minutes) min" }
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "In \(h) h" : "In \(h) h \(m) min"
+    }
+
+    /// "Today", "Tomorrow", "Saturday 6 December"
+    public static func dayHeading(_ d: DayKey, today: DayKey, calendar: Calendar = .current) -> String {
+        if d == today { return "Today" }
+        if d == today.adding(days: 1, calendar: calendar) { return "Tomorrow" }
+        return formatter("EEEE d MMMM").string(from: d.startDate(calendar: calendar))
+    }
+
+    /// "1:05" / "1:02:03"
+    public static func duration(_ seconds: TimeInterval) -> String {
+        let t = max(0, Int(seconds))
+        return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+    }
+}

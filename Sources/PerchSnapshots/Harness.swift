@@ -56,7 +56,7 @@ struct Stage<Panel: View>: View {
                 Image(systemName: "apple.logo").font(.system(size: 13, weight: .semibold))
                 Text("Safari").fontWeight(.bold); Text("File"); Text("Edit"); Text("View"); Text("History")
                 Spacer()
-                Image(systemName: "wifi"); Image(systemName: "battery.75percent"); Text("Thu 4 Dec  10:42")
+                Image(systemName: "wifi"); Image(systemName: "battery.75percent"); Text("Fri 4 Dec  10:42")
             }
             .font(.system(size: 13)).foregroundStyle(.white)
             .padding(.horizontal, 16).frame(height: 32).background(.black.opacity(0.18))

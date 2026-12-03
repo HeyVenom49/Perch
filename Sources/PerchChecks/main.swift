@@ -30,6 +30,7 @@ MainActor.assumeIsolated {
     runShelfChecks()
     runShelfFixChecks()
     runInkChecks()
+    runUIModelChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

@@ -1,6 +1,35 @@
 import Foundation
+import AppKit
+import PerchCore
 
-/// A task as the UI shows it.
+/// Where you are in the panel.
+public enum Place: String, CaseIterable, Sendable {
+    case home, today, upNext, playing, notes, clips, shelf, insights
+
+    public var title: String {
+        switch self {
+        case .home: "Home"; case .today: "Today"; case .upNext: "Up next"; case .playing: "Playing"
+        case .notes: "Notes"; case .clips: "Clips"; case .shelf: "Shelf"; case .insights: "Insights"
+        }
+    }
+    /// ⌘1…⌘8
+    public var shortcut: Int { Place.allCases.firstIndex(of: self)! + 1 }
+    public var height: CGFloat { self == .home ? 200 : 380 }
+    /// Quiet words at the top right.
+    public static let topWords: [Place] = [.notes, .clips, .shelf, .insights]
+
+    /// Maps perch://open?tab= names (old and new) to places.
+    public static func from(tab: String?) -> Place? {
+        guard let t = tab?.lowercased() else { return nil }
+        switch t {
+        case "tasks", "today": return .today
+        case "calendar", "upnext", "up-next": return .upNext
+        case "focus", "music", "playing": return .playing
+        default: return Place(rawValue: t)
+        }
+    }
+}
+
 public struct TaskRowModel: Identifiable, Equatable, Sendable {
     public var id: UUID
     public var title: String
@@ -9,5 +38,183 @@ public struct TaskRowModel: Identifiable, Equatable, Sendable {
     public var done: Bool
     public init(id: UUID = UUID(), title: String, time: String? = nil, carried: Bool = false, done: Bool = false) {
         self.id = id; self.title = title; self.time = time; self.carried = carried; self.done = done
+    }
+}
+
+public struct EventModel: Identifiable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var timeRange: String
+    public var relative: String
+    public var colorHex: String?
+    public var joinURL: URL?
+    public var isLive: Bool
+    public var isAllDay: Bool
+    public var location: String?
+    public init(id: String, title: String, timeRange: String, relative: String, colorHex: String? = nil,
+                joinURL: URL? = nil, isLive: Bool = false, isAllDay: Bool = false, location: String? = nil) {
+        self.id = id; self.title = title; self.timeRange = timeRange; self.relative = relative; self.colorHex = colorHex
+        self.joinURL = joinURL; self.isLive = isLive; self.isAllDay = isAllDay; self.location = location
+    }
+}
+
+public struct NowPlayingModel: Equatable, Sendable {
+    public var title: String
+    public var artist: String
+    public var album: String
+    public var source: String          // "Music" / "Spotify"
+    public var isPlaying: Bool
+    public var progress: Double?       // 0…1
+    public var elapsed: String?
+    public var remaining: String?
+    public init(title: String, artist: String, album: String = "", source: String = "Music", isPlaying: Bool,
+                progress: Double? = nil, elapsed: String? = nil, remaining: String? = nil) {
+        self.title = title; self.artist = artist; self.album = album; self.source = source; self.isPlaying = isPlaying
+        self.progress = progress; self.elapsed = elapsed; self.remaining = remaining
+    }
+}
+
+public struct FocusModel: Equatable, Sendable {
+    public var display: String
+    public var isActive: Bool
+    public var isRunning: Bool
+    public var isPaused: Bool
+    public var isFinished: Bool
+    public var isStopwatch: Bool
+    public var lastMinute: Bool
+    public init(display: String, isActive: Bool = false, isRunning: Bool = false, isPaused: Bool = false,
+                isFinished: Bool = false, isStopwatch: Bool = false, lastMinute: Bool = false) {
+        self.display = display; self.isActive = isActive; self.isRunning = isRunning; self.isPaused = isPaused
+        self.isFinished = isFinished; self.isStopwatch = isStopwatch; self.lastMinute = lastMinute
+    }
+}
+
+public struct AlertModel: Equatable, Sendable {
+    public var title: String
+    public var subtitle: String
+    public var isMeeting: Bool
+    public var hasJoin: Bool
+    public init(title: String, subtitle: String, isMeeting: Bool, hasJoin: Bool) {
+        self.title = title; self.subtitle = subtitle; self.isMeeting = isMeeting; self.hasJoin = hasJoin
+    }
+}
+
+public enum CalendarAccessState: Sendable, Equatable { case granted, notDetermined, denied }
+
+public enum UpNextState: Equatable, Sendable {
+    case event(EventModel)
+    case noneToday(tomorrow: String?)
+    case access(CalendarAccessState)
+}
+
+public struct HomeModel {
+    public var date: String
+    public var nowPlaying: NowPlayingModel?
+    public var artwork: NSImage?
+    public var focus: FocusModel
+    public var upNext: UpNextState
+    public var today: [TaskRowModel]
+    public var moreToday: Int
+    public var alert: AlertModel?
+    public init(date: String, nowPlaying: NowPlayingModel?, artwork: NSImage?, focus: FocusModel, upNext: UpNextState,
+                today: [TaskRowModel], moreToday: Int, alert: AlertModel?) {
+        self.date = date; self.nowPlaying = nowPlaying; self.artwork = artwork; self.focus = focus; self.upNext = upNext
+        self.today = today; self.moreToday = moreToday; self.alert = alert
+    }
+}
+
+public struct WeekDayModel: Identifiable, Equatable, Sendable {
+    public var id: String { day.string }
+    public var day: DayKey
+    public var heading: String
+    public var tasks: [TaskRowModel]
+    public init(day: DayKey, heading: String, tasks: [TaskRowModel]) { self.day = day; self.heading = heading; self.tasks = tasks }
+}
+
+public struct DayCardModel: Equatable, Sendable {
+    public enum Kind: Sendable, Equatable { case plan, wrapUp }
+    public var kind: Kind
+    public var lines: [String]     // e.g. "09:45  Send invoice"
+    public var message: String
+    public init(kind: Kind, lines: [String], message: String) { self.kind = kind; self.lines = lines; self.message = message }
+}
+
+public struct TodayModel {
+    public var isWeek: Bool
+    public var today: [TaskRowModel]
+    public var inbox: [TaskRowModel]
+    public var week: [WeekDayModel]
+    public var openCount: Int
+    public var card: DayCardModel?
+    public init(isWeek: Bool, today: [TaskRowModel], inbox: [TaskRowModel], week: [WeekDayModel], openCount: Int,
+                card: DayCardModel?) {
+        self.isWeek = isWeek; self.today = today; self.inbox = inbox; self.week = week; self.openCount = openCount; self.card = card
+    }
+}
+
+public struct UpNextModel {
+    public var days: [(heading: String, events: [EventModel])]
+    public var access: CalendarAccessState
+    public init(days: [(heading: String, events: [EventModel])], access: CalendarAccessState) { self.days = days; self.access = access }
+}
+
+public struct PlayingModel {
+    public var nowPlaying: NowPlayingModel?
+    public var artwork: NSImage?
+    public var focus: FocusModel
+    public var presets: [Int]
+    public var selectedMinutes: Int
+    public var stopwatch: Bool
+    public var sound: String?
+    public var sounds: [String]
+    public init(nowPlaying: NowPlayingModel?, artwork: NSImage?, focus: FocusModel, presets: [Int] = [15, 25, 45, 60],
+                selectedMinutes: Int, stopwatch: Bool, sound: String?, sounds: [String] = ["Brown", "Pink", "Rain", "Ocean"]) {
+        self.nowPlaying = nowPlaying; self.artwork = artwork; self.focus = focus; self.presets = presets
+        self.selectedMinutes = selectedMinutes; self.stopwatch = stopwatch; self.sound = sound; self.sounds = sounds
+    }
+}
+
+public struct NotesModel {
+    public var days: [(id: String, label: String)]
+    public var selected: String
+    public init(days: [(id: String, label: String)], selected: String) { self.days = days; self.selected = selected }
+}
+
+public struct ClipModel: Identifiable {
+    public enum Kind: Sendable { case text(String), link(host: String, path: String), image, file(name: String), screenshot }
+    public var id: UUID
+    public var kind: Kind
+    public var preview: NSImage?
+    public var age: String
+    public init(id: UUID = UUID(), kind: Kind, preview: NSImage? = nil, age: String) {
+        self.id = id; self.kind = kind; self.preview = preview; self.age = age
+    }
+}
+
+public struct ShelfItemModel: Identifiable {
+    public var id: UUID
+    public var name: String
+    public var icon: NSImage?
+    public var offline: Bool
+    public init(id: UUID = UUID(), name: String, icon: NSImage?, offline: Bool = false) {
+        self.id = id; self.name = name; self.icon = icon; self.offline = offline
+    }
+}
+
+public struct InsightsModel: Equatable, Sendable {
+    public var doneToday: Int
+    public var doneWeek: Int
+    public var focusWeek: String
+    public var streak: Int
+    public var bars: [(label: String, count: Int, isToday: Bool)]
+    public var bestHours: String?
+    public init(doneToday: Int, doneWeek: Int, focusWeek: String, streak: Int,
+                bars: [(label: String, count: Int, isToday: Bool)], bestHours: String?) {
+        self.doneToday = doneToday; self.doneWeek = doneWeek; self.focusWeek = focusWeek; self.streak = streak
+        self.bars = bars; self.bestHours = bestHours
+    }
+    public static func == (a: Self, b: Self) -> Bool {
+        a.doneToday == b.doneToday && a.doneWeek == b.doneWeek && a.focusWeek == b.focusWeek && a.streak == b.streak
+            && a.bestHours == b.bestHours && a.bars.map(\.count) == b.bars.map(\.count)
     }
 }
