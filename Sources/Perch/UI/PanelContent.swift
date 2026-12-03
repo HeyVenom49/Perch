@@ -37,7 +37,7 @@ struct PanelContent: View {
                 case .notes: NotesView()
                 case .focus: FocusView()
                 case .calendar: CalendarView()
-                case .clips: Text("Clips").foregroundStyle(Theme.secondary)
+                case .clips: ClipsView()
                 case .music: Text("Music").foregroundStyle(Theme.secondary)
                 }
             }

@@ -13,6 +13,7 @@
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCalendarsFullAccessUsageDescription</key><string>Perch shows your upcoming events in the notch and reminds you before meetings. It never changes your calendar.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>Perch shows your new screenshots in Clips so you can drag them into other apps.</string>
 	<key>NSAppleEventsUsageDescription</key><string>Perch shows what's playing in Music or Spotify and lets you play, pause and skip from the notch.</string>
 </dict>
 </plist>
