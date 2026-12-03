@@ -8,6 +8,7 @@ struct SettingsView: View {
     let alerts: AlertCenter
     let clips: ClipWatcher
     let prompts: DayPrompts
+    let reminders: RemindersSync
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -45,6 +46,14 @@ struct SettingsView: View {
             Section("Your day") {
                 Toggle("Offer Plan my day each morning and Wrap up each evening",
                        isOn: Binding(get: { prompts.enabled }, set: { prompts.enabled = $0 }))
+                Toggle("Sync tasks with Apple Reminders (\"Perch\" list)",
+                       isOn: Binding(get: { reminders.enabled }, set: { reminders.enabled = $0 }))
+                if let status = reminders.status {
+                    Text(status).font(.caption).foregroundStyle(.red)
+                } else if reminders.enabled, let last = reminders.lastSynced {
+                    Text("Last synced \(last.formatted(date: .omitted, time: .shortened)). Reaches iPhone and Apple Watch through iCloud.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("Calendar") {
                 LabeledContent("Apple Calendar") {

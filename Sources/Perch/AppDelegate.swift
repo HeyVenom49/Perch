@@ -14,6 +14,7 @@ import PerchCore
     private let music = MusicController()
     private let dictation = Dictation()
     private var prompts: DayPrompts!
+    private var reminders: RemindersSync!
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
@@ -25,6 +26,8 @@ import PerchCore
         let dictation = dictation
         let prompts = DayPrompts(store: store)
         self.prompts = prompts
+        let reminders = RemindersSync(planner: store)
+        self.reminders = reminders
         self.calendar = calendar
         var engine: FocusEngine!
         var alertCenter: AlertCenter!
@@ -51,7 +54,8 @@ import PerchCore
         NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.store.dayToken += 1 }
         }
-        settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts) { [weak self] in self?.notch.open() }
+        settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
+                                                    reminders: reminders) { [weak self] in self?.notch.open() }
         buildStatusItem()
     }
 
