@@ -10,6 +10,7 @@ MainActor.assumeIsolated {
     runGeometryChecks()
     runSettingsChecks()
     runCalendarChecks()
+    runCalendarQueryChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

@@ -195,3 +195,36 @@ func parse(_ body: String, window: DateInterval = bigWindow) -> [CalendarEvent] 
                     "meet.google.com", "first text wins")
     }
 }
+
+func ev(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {
+    CalendarEvent(id: id, title: id, start: local(start), end: local(end), isAllDay: allDay,
+                  calendarTitle: "T", source: .eventKit)
+}
+
+@MainActor func runCalendarQueryChecks() {
+    let now = local("2026-12-04 10:00")
+    suite("upcoming grouping") {
+        let events = [
+            ev("late", "2026-12-04 23:30", "2026-12-05 00:30"),
+            ev("tomorrow", "2026-12-05 09:00", "2026-12-05 10:00"),
+            ev("ended", "2026-12-04 08:00", "2026-12-04 09:00"),
+            ev("now", "2026-12-04 09:30", "2026-12-04 10:30"),
+            ev("allday", "2026-12-04 00:00", "2026-12-05 00:00", allDay: true),
+            ev("now", "2026-12-04 09:30", "2026-12-04 10:30"),
+            ev("far", "2026-12-18 09:00", "2026-12-18 10:00"),
+            ev("day14", "2026-12-17 09:00", "2026-12-17 10:00"),
+        ]
+        let g = CalendarQueries.upcoming(events, now: now)
+        expectEqual(g.map(\.day.string), ["2026-12-04", "2026-12-05", "2026-12-17"])
+        expectEqual(g[0].events.map(\.id), ["allday", "now", "late"])
+        expectEqual(g[1].events.map(\.id), ["tomorrow"])
+    }
+    suite("next event") {
+        let events = [ev("allday", "2026-12-04 00:00", "2026-12-05 00:00", allDay: true),
+                      ev("b", "2026-12-04 14:00", "2026-12-04 15:00"),
+                      ev("a", "2026-12-04 11:00", "2026-12-04 12:00"),
+                      ev("ended", "2026-12-04 08:00", "2026-12-04 09:00")]
+        expectEqual(CalendarQueries.next(events, now: now)?.id, "a")
+        expect(CalendarQueries.next([], now: now) == nil, "none")
+    }
+}
