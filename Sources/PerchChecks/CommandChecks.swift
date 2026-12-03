@@ -10,6 +10,7 @@ import PerchCore
         expect(c("perch://add") == nil, "missing text")
         expect(c("perch://add?text=%20%20") == nil, "blank text")
         expectEqual(c("perch:add?text=y"), .add(text: "y", inbox: false), "no slashes")
+        expectEqual(c("perch://add?text=learn%20C%2B%2B"), .add(text: "learn C++", inbox: false), "encoded plus kept")
     }
     suite("perch:// focus") {
         expectEqual(c("perch://focus/start?minutes=45"), .focusStart(minutes: 45))

@@ -121,7 +121,8 @@ enum EarsContent: Equatable {
 
     /// The built-in (notched) screen if present, else the main screen.
     static func homeScreen() -> NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
+        // Fallback is the primary display (stable), not NSScreen.main (follows keyboard focus).
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
     }
 
     static func screenUnderPointer() -> NSScreen? {

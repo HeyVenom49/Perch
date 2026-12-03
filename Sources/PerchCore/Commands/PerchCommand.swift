@@ -13,12 +13,14 @@ public enum PerchCommand: Equatable, Sendable {
 
     public static func parse(_ url: URL) -> PerchCommand? {
         guard url.scheme?.lowercased() == "perch",
-              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+              var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        // Treat a literal "+" as a space (form encoding) before decoding, so an encoded "%2B" stays "+".
+        comps.percentEncodedQuery = comps.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
         let route = ([comps.host ?? ""] + comps.path.split(separator: "/").map(String.init))
             .filter { !$0.isEmpty }.joined(separator: "/").lowercased()
         var query: [String: String] = [:]
         for item in comps.queryItems ?? [] {
-            query[item.name.lowercased()] = item.value?.replacingOccurrences(of: "+", with: " ")
+            query[item.name.lowercased()] = item.value
         }
         switch route {
         case "add":

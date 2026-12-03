@@ -8,7 +8,7 @@ import PerchCore
     var enabled: Bool {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "spotlight.enabled")
-            enabled ? schedule() : clear()
+            enabled ? rebuildAll() : clear()
         }
     }
 
@@ -22,7 +22,7 @@ import PerchCore
         indexed = (UserDefaults.standard.data(forKey: "spotlight.items"))
             .flatMap { try? JSONDecoder().decode([SpotlightItem].self, from: $0) } ?? []
         observe()
-        if enabled { schedule() }
+        if enabled { rebuildAll() }
     }
 
     private func observe() {
@@ -39,7 +39,25 @@ import PerchCore
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
     }
 
+    /// Full reconcile (launch and re-enable): wipe Perch's domain, then index every open task.
+    /// Recovers from a lost record, a failed delete, or Spotlight rebuilding its index.
+    private func rebuildAll() {
+        guard enabled else { return }
+        debounce?.cancel()
+        let index = CSSearchableIndex.default()
+        index.deleteSearchableItems(withDomainIdentifiers: [Self.domain]) { @Sendable _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { [weak self] in
+                    guard let self, self.enabled else { return }
+                    self.indexed = []
+                    self.reindex()
+                }
+            }
+        }
+    }
+
     private func reindex() {
+        guard enabled else { return }
         let wanted = SpotlightPlan.items(for: store.data.tasks, today: store.today)
         let (upsert, delete) = SpotlightPlan.diff(old: indexed, new: wanted)
         guard !upsert.isEmpty || !delete.isEmpty else { return }
@@ -64,6 +82,7 @@ import PerchCore
     }
 
     private func clear() {
+        debounce?.cancel()   // a pending update must not re-index after turning off
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.domain]) { @Sendable _ in }
         indexed = []
         UserDefaults.standard.removeObject(forKey: "spotlight.items")
