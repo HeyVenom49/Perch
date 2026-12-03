@@ -9,6 +9,7 @@ import PerchCore
     private var focus: FocusEngine!
     private var settingsWindow: SettingsWindowController!
     private var calendar: CalendarService!
+    private var alerts: AlertCenter!
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
@@ -17,11 +18,14 @@ import PerchCore
         let calendar = CalendarService()
         self.calendar = calendar
         var engine: FocusEngine!
+        var alertCenter: AlertCenter!
         notch = NotchController { controller in
             engine = FocusEngine(store: store, controller: controller)
+            alertCenter = AlertCenter(store: store, calendar: calendar, controller: controller)
             return NotchRootView().environment(controller).environment(store).environment(engine)
-                .environment(calendar)
+                .environment(calendar).environment(alertCenter)
         }
+        alerts = alertCenter
         focus = engine
         applyPanelSize()
         observePanelSettings()

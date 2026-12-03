@@ -4,6 +4,7 @@ import PerchCore
 /// The open panel: tab bar + date, error banner, and the selected tab.
 struct PanelContent: View {
     @Environment(PlannerStore.self) private var store
+    @Environment(AlertCenter.self) private var alerts
     @AppStorage(PanelTab.defaultsKey) private var tab: PanelTab = .today
 
     var body: some View {
@@ -15,6 +16,9 @@ struct PanelContent: View {
                     .font(.system(size: Theme.s(12), weight: .medium))
                     .foregroundStyle(Theme.secondary)
                     .id(store.dayToken)
+            }
+            if let alert = alerts.current {
+                AlertCard(alert: alert).transition(.move(edge: .top).combined(with: .opacity))
             }
             if let error = store.lastError {
                 HStack(alignment: .top, spacing: 8) {
