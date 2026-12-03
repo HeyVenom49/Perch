@@ -25,14 +25,16 @@ struct NotchRootView: View {
         }
         .frame(width: size.width, height: size.height)
         .contentShape(NotchShape(topRadius: 6, bottomRadius: 10))
-        .onTapGesture { if !open { controller.open() } }
+        .onTapGesture {
+            guard !open else { return }
+            if controller.ears != .none {   // tapping the timer ears opens the Focus tab
+                UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey)
+            }
+            controller.open()
+        }
         .offset(x: open ? 0 : controller.shapeOffsetX)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
     }
 }
 
-/// Placeholder until the focus ears land (Task 9).
-struct EarsView: View {
-    var body: some View { EmptyView() }
-}

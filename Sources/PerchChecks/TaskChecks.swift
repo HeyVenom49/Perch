@@ -89,6 +89,14 @@ import PerchCore
         expectEqual(store.data, a)
         expect(store.lastError != nil, "lastError set")
     }
+    suite("logFocus persists") {
+        let clock = TestClock("2026-12-03 10:00")
+        let url = tempFileURL()
+        let store = makeStore(clock, url: url)
+        let s = FocusSession(startedAt: clock.now, activeSeconds: 600, mode: .stopwatch, completed: false)
+        store.logFocus(s)
+        expectEqual(makeStore(clock, url: url).data.focusSessions, [s])
+    }
     suite("export") {
         let store = makeStore(TestClock("2026-12-03 10:00"))
         store.addTask(title: "e", day: nil)

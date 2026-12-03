@@ -84,6 +84,12 @@ import Observation
     public func todayTasks() -> [TaskItem] { TaskQueries.today(data.tasks, today: today, calendar: calendar) }
     public func inboxTasks() -> [TaskItem] { TaskQueries.inbox(data.tasks) }
 
+    // MARK: Focus
+
+    public func logFocus(_ session: FocusSession) {
+        mutateData { $0.focusSessions.append(session) }
+    }
+
     // MARK: Export
 
     public func exportJSON(to url: URL) throws {

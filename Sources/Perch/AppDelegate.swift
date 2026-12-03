@@ -6,12 +6,19 @@ import PerchCore
     private var statusItem: NSStatusItem!
     private var notch: NotchController!
     private var hotKey: HotKey?
+    private var focus: FocusEngine!
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let store = store
+        var engine: FocusEngine!
         notch = NotchController { controller in
-            NotchRootView().environment(controller).environment(store)
+            engine = FocusEngine(store: store, controller: controller)
+            return NotchRootView().environment(controller).environment(store).environment(engine)
+        }
+        focus = engine
+        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.store.dayToken += 1 }
         }
         hotKey = HotKey(keyCode: HotKey.optionN.keyCode, modifiers: HotKey.optionN.modifiers) { [weak self] in
             self?.notch.toggle()

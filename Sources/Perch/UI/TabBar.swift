@@ -17,6 +17,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .focus: "Focus"
         }
     }
+    var index: Int { Self.allCases.firstIndex(of: self)! }
     static let defaultsKey = "panel.lastTab"
 }
 
@@ -34,7 +35,8 @@ struct TabBar: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .help(tab.title)
+                .keyboardShortcut(KeyEquivalent(Character("\(tab.index + 1)")), modifiers: .command)
+                .help("\(tab.title)  ⌘\(tab.index + 1)")
             }
         }
     }

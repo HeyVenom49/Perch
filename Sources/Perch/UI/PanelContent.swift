@@ -30,8 +30,8 @@ struct PanelContent: View {
             Group {
                 switch tab {
                 case .today: TasksView()
-                case .notes: Text("Notes").foregroundStyle(Theme.secondary)
-                case .focus: Text("Focus").foregroundStyle(Theme.secondary)
+                case .notes: NotesView()
+                case .focus: FocusView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
