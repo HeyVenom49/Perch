@@ -3,6 +3,7 @@ import SwiftUI
 /// The black shape that grows out of the notch, with the panel content (open) or ears (closed).
 struct NotchRootView: View {
     @Environment(NotchController.self) private var controller
+    @Environment(ShelfService.self) private var shelf
 
     var body: some View {
         let open = controller.isOpen
@@ -33,6 +34,15 @@ struct NotchRootView: View {
             case .none: break
             }
             controller.open()
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            guard !files.isEmpty else { return false }
+            shelf.add(files)
+            UserDefaults.standard.set(PanelTab.shelf.rawValue, forKey: PanelTab.defaultsKey)
+            return true
+        } isTargeted: { over in
+            if over { controller.openForDrop() }
         }
         .offset(x: open ? 0 : controller.shapeOffsetX)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

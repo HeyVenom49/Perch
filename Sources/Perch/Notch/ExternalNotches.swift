@@ -37,6 +37,9 @@ import PerchCore
                     .fill(Color.black)
                     .contentShape(NotchShape(topRadius: 6, bottomRadius: 10))
                     .onTapGesture { controller.open() }
+                    .dropDestination(for: URL.self) { _, _ in false } isTargeted: { over in
+                        if over { controller.openForDrop() }
+                    }
                     .help("Open Perch")
             ))
             host.sizingOptions = []

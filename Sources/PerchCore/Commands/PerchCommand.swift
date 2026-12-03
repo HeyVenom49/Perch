@@ -9,7 +9,7 @@ public enum PerchCommand: Equatable, Sendable {
     case open(tab: String?)
     case today
 
-    public static let tabs = ["tasks", "notes", "focus", "calendar", "clips", "music", "insights"]
+    public static let tabs = ["tasks", "notes", "focus", "calendar", "clips", "music", "insights", "shelf"]
 
     public static func parse(_ url: URL) -> PerchCommand? {
         guard url.scheme?.lowercased() == "perch",

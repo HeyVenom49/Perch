@@ -88,6 +88,14 @@ enum EarsContent: Equatable {
         if isOpen && panel.isKeyWindow { close() } else { open() }
     }
 
+    /// Files are being dragged over the notch: open on the Shelf so they can be dropped.
+    func openForDrop() {
+        UserDefaults.standard.set(PanelTab.shelf.rawValue, forKey: PanelTab.defaultsKey)
+        guard !isOpen else { return }
+        open(takeFocus: false)
+        startHoverTracking()   // closes again if the drag leaves without dropping
+    }
+
     /// Keeps a hover-opened panel open (e.g. an alert card arrived).
     func holdOpen() { stopHoverTracking() }
 

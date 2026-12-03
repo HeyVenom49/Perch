@@ -14,6 +14,7 @@ import CoreSpotlight
     private let clips = ClipWatcher()
     private let music = MusicController()
     private let dictation = Dictation()
+    private let shelf = ShelfService()
     private var prompts: DayPrompts!
     private var reminders: RemindersSync!
     private var commands: CommandRunner!
@@ -30,6 +31,7 @@ import CoreSpotlight
         let clips = clips
         let music = music
         let dictation = dictation
+        let shelf = shelf
         let prompts = DayPrompts(store: store)
         self.prompts = prompts
         let reminders = RemindersSync(planner: store)
@@ -42,7 +44,7 @@ import CoreSpotlight
             alertCenter = AlertCenter(store: store, calendar: calendar, controller: controller)
             return NotchRootView().environment(controller).environment(store).environment(engine)
                 .environment(calendar).environment(alertCenter).environment(clips)
-                .environment(music).environment(dictation).environment(prompts)
+                .environment(music).environment(dictation).environment(prompts).environment(shelf)
         }
         alerts = alertCenter
         music.onChange = { [weak self] in
