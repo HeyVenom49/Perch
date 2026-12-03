@@ -117,7 +117,7 @@ import PerchCore
         NSSound(named: "Glass")?.play()
         updateEars()
         UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey)
-        controller.open()
+        controller.open(takeFocus: false)   // never steal typing from another app
     }
 
     private func syncSound() {

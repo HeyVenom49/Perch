@@ -9,6 +9,14 @@ import PerchCore
         expectEqual(r.rect, CGRect(x: 654, y: 950, width: 204, height: 32))
         expect(r.isHardware, "hardware")
     }
+    suite("hardware notch on a screen not at the origin") {
+        // Built-in screen left of a primary external display; aux areas may be screen-local.
+        let r = NotchGeometry.notchRect(screenFrame: CGRect(x: -1470, y: 0, width: 1470, height: 956), safeAreaTop: 32,
+                                        auxLeft: CGRect(x: 0, y: 924, width: 645.5, height: 32),
+                                        auxRight: CGRect(x: 824.5, y: 924, width: 645.5, height: 32), menuBarHeight: 32)
+        expectEqual(r.rect, CGRect(x: -1470 + 645.5, y: 924, width: 179, height: 32))
+        expect(r.isHardware, "hardware")
+    }
     suite("external display virtual notch") {
         let r = NotchGeometry.notchRect(screenFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), safeAreaTop: 0,
                                         auxLeft: nil, auxRight: nil, menuBarHeight: 25)

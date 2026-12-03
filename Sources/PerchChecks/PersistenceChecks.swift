@@ -40,6 +40,22 @@ import PerchCore
         try PlannerFile(url: url).save(a)
         expectEqual(PlannerFile(url: url).load(), .loaded(a))
     }
+    suite("PlannerFile unrecoverable keeps unreadable backup safe") {
+        let url = tempFileURL()
+        try Data("{truncated".utf8).write(to: url)
+        try Data("{\"future\":\"schema\"}".utf8).write(to: url.appendingPathExtension("bak"))
+        let file = PlannerFile(url: url)
+        guard case .unrecoverable = file.load() else { expect(false, "expected unrecoverable"); return }
+        try file.save(.empty)
+        try file.save(samplePlannerData())
+        let dir = url.deletingLastPathComponent()
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        let kept = names.filter { $0.hasPrefix("perch.bak-corrupt-") }
+        expectEqual(kept.count, 1, "old backup moved aside: \(names)")
+        if let k = kept.first {
+            expectEqual(try? String(contentsOf: dir.appendingPathComponent(k), encoding: .utf8), "{\"future\":\"schema\"}")
+        }
+    }
     suite("PlannerFile missing") {
         expectEqual(PlannerFile(url: tempFileURL()).load(), .missing)
     }

@@ -47,14 +47,18 @@ enum EarsContent: Equatable {
 
     func toggle() { isOpen ? close() : open() }
 
-    func open() {
+    /// `takeFocus: false` shows the panel without taking the keyboard (used by alerts, so
+    /// typing in another app is never hijacked). A click or ⌥N gives it focus.
+    func open(takeFocus: Bool = true) {
         closeWork?.cancel()
         screen = Self.screenUnderPointer() ?? Self.homeScreen()
         layoutOpen()
         withAnimation(Theme.spring) { isOpen = true }   // must precede makeKey: canBecomeKey checks isOpen
         panel.orderFrontRegardless()
-        panel.makeKey()
-        openCount += 1
+        if takeFocus {
+            panel.makeKey()
+            openCount += 1
+        }
         installMonitors()
     }
 
@@ -133,8 +137,11 @@ enum EarsContent: Equatable {
             return nil
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown], handler: { [weak self] event in
-            // Clicks in Perch's other windows (e.g. Settings) close the panel too.
-            if let self, event.window !== self.panel { MainActor.assumeIsolated { self.close() } }
+            // Clicks in Perch's regular windows (Settings) close the panel. Popovers, menus and the
+            // file picker belong to the panel's own interactions, so clicks there must not close it.
+            if let self, let w = event.window, w !== self.panel, w.styleMask.contains(.titled), !(w is NSPanel) {
+                MainActor.assumeIsolated { self.close() }
+            }
             return event
         }) { monitors.append(m) }
     }

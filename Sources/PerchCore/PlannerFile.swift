@@ -50,6 +50,11 @@ public struct PlannerFile: Sendable {
         if let data = try? Data(contentsOf: backupURL), let decoded = try? Self.decode(data) {
             return .recoveredFromBackup(decoded, corruptCopy: corrupt)
         }
+        // An unreadable backup is moved aside too, so later saves can never overwrite it.
+        if fm.fileExists(atPath: backupURL.path) {
+            let bakAside = url.deletingLastPathComponent().appendingPathComponent("perch.bak-corrupt-\(stamp).json")
+            try? fm.moveItem(at: backupURL, to: bakAside)
+        }
         return .unrecoverable(corruptCopy: corrupt)
     }
 
