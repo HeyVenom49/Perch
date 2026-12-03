@@ -32,14 +32,6 @@ struct NotchRootView: View {
     }
 }
 
-/// Placeholder until the tabs land (Task 8).
-struct PanelContent: View {
-    var body: some View {
-        Text("Perch").font(.headline).foregroundStyle(Theme.text)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
 /// Placeholder until the focus ears land (Task 9).
 struct EarsView: View {
     var body: some View { EmptyView() }

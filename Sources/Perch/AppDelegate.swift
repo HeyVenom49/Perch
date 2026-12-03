@@ -1,14 +1,17 @@
 import AppKit
 import SwiftUI
+import PerchCore
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var notch: NotchController!
     private var hotKey: HotKey?
+    private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let store = store
         notch = NotchController { controller in
-            NotchRootView().environment(controller)
+            NotchRootView().environment(controller).environment(store)
         }
         hotKey = HotKey(keyCode: HotKey.optionN.keyCode, modifiers: HotKey.optionN.modifiers) { [weak self] in
             self?.notch.toggle()
