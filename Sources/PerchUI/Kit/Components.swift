@@ -181,3 +181,40 @@ public struct TaskLine: View {
         .onHover { hover = $0 }
     }
 }
+
+/// Set by the snapshot tool: AppKit-backed views (scroll views) don't draw in `ImageRenderer`.
+public struct PerchSnapshotModeKey: EnvironmentKey { public static let defaultValue = false }
+public extension EnvironmentValues {
+    var perchSnapshotMode: Bool {
+        get { self[PerchSnapshotModeKey.self] }
+        set { self[PerchSnapshotModeKey.self] = newValue }
+    }
+}
+
+/// A ScrollView in the app; plain clipped content in snapshots.
+public struct PScroll<Content: View>: View {
+    let axis: Axis.Set
+    let content: Content
+    @Environment(\.perchSnapshotMode) private var snapshot
+    public init(_ axis: Axis.Set = .vertical, @ViewBuilder content: () -> Content) { self.axis = axis; self.content = content() }
+    public var body: some View {
+        if snapshot {
+            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
+        } else {
+            ScrollView(axis) { content }.scrollIndicators(.never)
+        }
+    }
+}
+
+/// Thin progress line (also the snapshot stand-in for the app's scrubber slider).
+public struct ProgressLine: View {
+    let progress: Double
+    public init(progress: Double) { self.progress = progress }
+    public var body: some View {
+        Capsule().fill(Ink.hairline).frame(height: 3)
+            .overlay(alignment: .leading) {
+                GeometryReader { g in Capsule().fill(Ink.secondary).frame(width: g.size.width * max(0, min(1, progress)), height: 3) }
+            }
+            .frame(height: 3)
+    }
+}

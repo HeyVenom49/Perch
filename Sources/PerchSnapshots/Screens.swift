@@ -1,5 +1,8 @@
 import SwiftUI
 import PerchUI
+import PerchCore
+import AppKit
+import UniformTypeIdentifiers
 
 @MainActor enum S {
     static let date = "Friday 4 December"
@@ -48,4 +51,94 @@ import PerchUI
     s.render("Home", "Home with alert", S.home(alerting))
 
     s.render("Home", "Home large text", note: "Text size: Large", S.home(busy).environment(\.perchTextScale, 1.1))
+    renderFullScreens(into: s)
+    renderChrome(into: s)
+}
+
+@MainActor func full<V: View>(_ place: Place, _ v: V) -> some View {
+    Stage(height: 480) { PanelFrame(place: place, date: S.date, height: Place.today.height) { v } }
+}
+
+@MainActor func renderFullScreens(into s: Snapshots) {
+    let day = { (h: String, ts: [TaskRowModel]) in (h, ts) }
+    _ = day
+    let todayModel = TodayModel(isWeek: false,
+        today: S.tasks + [TaskRowModel(title: "Book dentist"), TaskRowModel(title: "Water plants", done: true)],
+        inbox: [TaskRowModel(title: "Read Atomic Habits"), TaskRowModel(title: "Renew passport"), TaskRowModel(title: "Gift for Ana")],
+        week: [], openCount: 4, card: nil)
+    s.render("Today", "Today", full(.today, TodayView(model: todayModel)))
+    var plan = todayModel
+    plan.card = DayCardModel(kind: .plan, lines: ["11:05   Book dentist", "12:05   Review Q4 plan"], message: "Each gets 30 minutes and a reminder.")
+    s.render("Today", "Today with Plan my day", full(.today, TodayView(model: plan)))
+    var wrap = todayModel
+    wrap.card = DayCardModel(kind: .wrapUp, lines: [], message: "You finished 3 tasks today. Still open: Book dentist, Call mom.")
+    s.render("Today", "Today with Wrap up", full(.today, TodayView(model: wrap)))
+    let weekModel = TodayModel(isWeek: true, today: [], inbox: todayModel.inbox,
+        week: [WeekDayModel(day: DayKey(string: "2026-12-04")!, heading: "Today", tasks: S.tasks),
+               WeekDayModel(day: DayKey(string: "2026-12-05")!, heading: "Tomorrow", tasks: [TaskRowModel(title: "Farmers market", time: "09:00")]),
+               WeekDayModel(day: DayKey(string: "2026-12-06")!, heading: "Sunday 6 December", tasks: []),
+               WeekDayModel(day: DayKey(string: "2026-12-07")!, heading: "Monday 7 December", tasks: [TaskRowModel(title: "Standup prep")])],
+        openCount: 5, card: nil)
+    s.render("Today", "Week", full(.today, TodayView(model: weekModel)))
+    s.render("Today", "Today empty", full(.today, TodayView(model: TodayModel(isWeek: false, today: [], inbox: [], week: [], openCount: 0, card: nil))))
+
+    let ev = { (t: String, r: String, c: String, join: Bool, live: Bool, loc: String?) in
+        EventModel(id: t, title: t, timeRange: r, relative: "", colorHex: c, joinURL: join ? S.meeting.joinURL : nil, isLive: live, location: loc) }
+    let upNext = UpNextModel(days: [
+        ("Today", [ev("Standup", "10:30 – 11:00", "#34C759", true, true, nil), ev("Design sync", "14:30 – 15:00", "#5A9EFF", true, false, nil),
+                   ev("Dentist", "17:30 – 18:00", "#FF9F0A", false, false, "Smile Clinic, Indiranagar")]),
+        ("Tomorrow", [ev("Farmers market", "09:00 – 10:00", "#FF9F0A", false, false, nil)]),
+        ("Monday 7 December", [ev("Quarterly business review", "11:00 – 12:30", "#5A9EFF", true, false, nil)])], access: .granted)
+    s.render("Up next", "Up next", full(.upNext, UpNextView(model: upNext)))
+    s.render("Up next", "Up next no access yet", full(.upNext, UpNextView(model: UpNextModel(days: [], access: .notDetermined))))
+    s.render("Up next", "Up next empty", full(.upNext, UpNextView(model: UpNextModel(days: [], access: .granted))))
+
+    let playing = PlayingModel(nowPlaying: S.song, artwork: Samples.art, focus: FocusModel(display: "25:00"), selectedMinutes: 25,
+                               stopwatch: false, sound: "Rain")
+    s.render("Playing", "Playing", full(.playing, PlayingView(model: playing, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    var running = playing; running.focus = FocusModel(display: "18:42", isActive: true, isRunning: true)
+    s.render("Playing", "Playing focusing", full(.playing, PlayingView(model: running, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    var nothing = playing; nothing.nowPlaying = nil; nothing.artwork = nil
+    s.render("Playing", "Playing nothing", full(.playing, PlayingView(model: nothing)))
+
+    let notes = NotesModel(days: [("2026-12-04", "Today"), ("2026-12-03", "Yesterday"), ("2026-12-01", "Tuesday 1 December")], selected: "2026-12-04")
+    s.render("Notes", "Notes", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("Ideas for the Q4 review\n\n- move pricing slide earlier\n- ask Riya for churn numbers\n- book room for Thursday")))))
+    s.render("Notes", "Notes empty", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("")))))
+
+    let clips = [ClipModel(kind: .screenshot, preview: Samples.art, age: "2m"),
+                 ClipModel(kind: .text("Can we move the design sync to 3? I have a clash with the vendor call."), age: "5m"),
+                 ClipModel(kind: .link(host: "developer.apple.com", path: "/documentation/swiftui"), age: "12m"),
+                 ClipModel(kind: .file(name: "Q4 plan.pdf"), preview: NSWorkspace.shared.icon(for: .pdf), age: "1h")]
+    s.render("Clips", "Clips", full(.clips, ClipsView(clips: clips, enabled: true)))
+    s.render("Clips", "Clips empty", full(.clips, ClipsView(clips: [], enabled: true)))
+    s.render("Clips", "Clips off", full(.clips, ClipsView(clips: [], enabled: false)))
+
+    let shelf = [ShelfItemModel(name: "Q4 plan.pdf", icon: NSWorkspace.shared.icon(for: .pdf)),
+                 ShelfItemModel(name: "Screenshot 2026-12-04 at 10.12.44.png", icon: NSWorkspace.shared.icon(for: .png)),
+                 ShelfItemModel(name: "Invoices", icon: NSWorkspace.shared.icon(for: .folder)),
+                 ShelfItemModel(name: "Holiday photos.zip", icon: NSWorkspace.shared.icon(for: .zip), offline: true)]
+    s.render("Shelf", "Shelf", full(.shelf, ShelfView(items: shelf, dragAll: AnyView(PillButton("Drag all", symbol: "square.stack.3d.up")))))
+    s.render("Shelf", "Shelf empty", full(.shelf, ShelfView(items: [])))
+
+    let insights = InsightsModel(doneToday: 3, doneWeek: 17, focusWeek: "4h 20m", streak: 6,
+        bars: [("S", 2, false), ("M", 4, false), ("T", 3, false), ("W", 0, false), ("T", 5, false), ("F", 3, true), ("S", 0, false)].map { ($0.0, $0.1, $0.2) },
+        bestHours: "between 10:00 and 12:00")
+    s.render("Insights", "Insights", full(.insights, InsightsView(model: insights)))
+}
+
+@MainActor func closedNotch(_ ears: EarsModel) -> some View {
+    Stage(height: 110) {
+        EarsView(model: ears, animate: false)
+            .frame(width: 204 + 160, height: 32)
+            .background(Ink.panel, in: NotchPanelShape(top: 6, bottom: 10))
+    }
+}
+
+@MainActor func renderChrome(into s: Snapshots) {
+    s.render("Beside the notch", "Ears timer", closedNotch(.focus(text: "18:42", paused: false, lastMinute: false)))
+    s.render("Beside the notch", "Ears timer last minute", closedNotch(.focus(text: "0:42", paused: false, lastMinute: true)))
+    s.render("Beside the notch", "Ears music", closedNotch(.music(artwork: Samples.art, playing: true)))
+    s.render("Beside the notch", "Full-screen banner", Stage(height: 140) {
+        BannerView(title: "Design sync", time: "In 2 min, 14:30", hasJoin: true).padding(.top, 44)
+    })
 }

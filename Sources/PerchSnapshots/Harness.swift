@@ -12,7 +12,7 @@ import PerchUI
     }
 
     func render<V: View>(_ group: String, _ name: String, note: String = "", _ view: V) {
-        let r = ImageRenderer(content: view.environment(\.colorScheme, .dark))
+        let r = ImageRenderer(content: view.environment(\.colorScheme, .dark).environment(\.perchSnapshotMode, true))
         r.scale = 2
         guard let cg = r.cgImage,
               let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else {
