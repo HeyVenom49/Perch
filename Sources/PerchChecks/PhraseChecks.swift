@@ -43,3 +43,27 @@ import PerchCore
         expectEqual(p("Call Mom TOMORROW").title, "Call Mom")
     }
 }
+
+@MainActor func runPhraseFixChecks() {
+    let now = local("2026-12-03 10:00")
+    func p(_ s: String) -> ParsedTask { TaskPhraseParser.parse(s, now: now) }
+    suite("phrases: words that look like dates") {
+        expectEqual(p("lunch at 5 guys"), ParsedTask(title: "lunch at 5 guys", day: nil, time: nil))
+        expectEqual(p("buy sun cream"), ParsedTask(title: "buy sun cream", day: nil, time: nil))
+        expectEqual(p("SAT prep"), ParsedTask(title: "SAT prep", day: nil, time: nil))
+        expectEqual(p("wed planning"), ParsedTask(title: "wed planning", day: nil, time: nil))
+        expectEqual(p("gym sat"), ParsedTask(title: "gym", day: DayKey(string: "2026-12-05"), time: nil))
+        expectEqual(p("brunch on sun at 11am"), ParsedTask(title: "brunch", day: DayKey(string: "2026-12-06"),
+                                                           time: TimeOfDay(hour: 11, minute: 0)))
+        expectEqual(p("call at 5, then email"), ParsedTask(title: "call, then email", day: DayKey(string: "2026-12-03"),
+                                                           time: TimeOfDay(hour: 17, minute: 0)))
+        expectEqual(p("call at 5 tomorrow"), ParsedTask(title: "call", day: DayKey(string: "2026-12-04"),
+                                                        time: TimeOfDay(hour: 17, minute: 0)))
+    }
+    suite("phrases: tonight means pm") {
+        expectEqual(p("movie tonight at 9"), ParsedTask(title: "movie", day: DayKey(string: "2026-12-03"),
+                                                        time: TimeOfDay(hour: 21, minute: 0)))
+        expectEqual(p("movie tonight 9:30"), ParsedTask(title: "movie", day: DayKey(string: "2026-12-03"),
+                                                        time: TimeOfDay(hour: 21, minute: 30)))
+    }
+}

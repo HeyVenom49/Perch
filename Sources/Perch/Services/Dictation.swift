@@ -88,7 +88,8 @@ import Speech
         case .authorized: return true
         case .notDetermined:
             return await withCheckedContinuation { c in
-                SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) }
+                // @Sendable: Speech calls this on a background queue.
+                SFSpeechRecognizer.requestAuthorization { @Sendable status in c.resume(returning: status == .authorized) }
             }
         default: return false
         }

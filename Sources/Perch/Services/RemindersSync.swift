@@ -79,28 +79,87 @@ import PerchCore
         }
         do {
             let list = try perchList()
-            let snapshots = await fetch(in: list)
+            guard let snapshots = await fetch(in: list) else {
+                status = "Couldn't read your Reminders list. Sync paused; nothing was changed."
+                return
+            }
+            if ReminderSync.looksLikeBadRead(reminders: snapshots, state: state) {
+                status = "Reminders returned far fewer items than expected (iCloud may still be loading). Sync paused; nothing was changed."
+                return
+            }
             let (actions, newState) = ReminderSync.reconcile(tasks: planner.data.tasks, reminders: snapshots, state: state)
-            state = newState
-            try apply(actions, list: list, snapshots: snapshots)
-            try ek.commit()
+            var next = newState
+            // Phase 1: write to Reminders and commit. If that fails, nothing in Perch or the sync state changes.
+            var created: [(UUID, EKReminder, SyncFingerprint)] = []
+            do {
+                for action in actions {
+                    switch action {
+                    case .createReminder(let tid):
+                        guard let t = planner.data.tasks.first(where: { $0.id == tid }) else { continue }
+                        let r = EKReminder(eventStore: ek)
+                        r.calendar = list
+                        fill(r, from: t)
+                        try ek.save(r, commit: false)
+                        created.append((tid, r, SyncFingerprint(task: t)))
+                    case .updateReminder(let tid, let rid):
+                        guard let t = planner.data.tasks.first(where: { $0.id == tid }),
+                              let r = ek.calendarItem(withIdentifier: rid) as? EKReminder else { continue }
+                        fill(r, from: t)
+                        try ek.save(r, commit: false)
+                    case .deleteReminder(let rid):
+                        if let r = ek.calendarItem(withIdentifier: rid) as? EKReminder { try ek.remove(r, commit: false) }
+                    default: break
+                    }
+                }
+                try ek.commit()
+            } catch {
+                ek.reset()
+                throw error
+            }
+            for (tid, r, fp) in created { next.link(taskID: tid, reminderID: r.calendarItemIdentifier, fingerprint: fp) }
+            // Phase 2: apply Reminders' changes to Perch.
+            for action in actions {
+                switch action {
+                case .createTask(let snap):
+                    let t = TaskItem(title: snap.title.isEmpty ? "Untitled" : snap.title, day: snap.day, time: snap.time,
+                                     isDone: snap.isCompleted, completedAt: snap.completedAt, createdAt: Date(), order: 0,
+                                     updatedAt: snap.modifiedAt)
+                    planner.insertSynced(t)
+                    next.link(taskID: t.id, reminderID: snap.id, fingerprint: SyncFingerprint(reminder: snap))
+                case .updateTask(let tid, let snap):
+                    planner.applySynced(tid, { t in
+                        t.title = snap.title; t.isDone = snap.isCompleted; t.completedAt = snap.completedAt
+                        t.day = snap.day; t.time = snap.time
+                    }, at: snap.modifiedAt)
+                case .deleteTask(let tid):
+                    planner.deleteTask(tid)
+                default: break
+                }
+            }
+            state = next
             saveState()
             lastSynced = Date()
             status = nil
         } catch {
-            status = "Sync failed: \(error.localizedDescription)"
+            status = "Sync failed: \(error.localizedDescription). Nothing was changed."
         }
     }
 
     // MARK: EventKit
 
     private func perchList() throws -> EKCalendar {
-        if let id = UserDefaults.standard.string(forKey: "reminders.listID"), let cal = ek.calendar(withIdentifier: id) {
-            return cal
-        }
+        let savedID = UserDefaults.standard.string(forKey: "reminders.listID")
+        if let savedID, let cal = ek.calendar(withIdentifier: savedID) { return cal }
         if let existing = ek.calendars(for: .reminder).first(where: { $0.title == Self.listName }) {
+            if existing.calendarIdentifier != savedID { resetState() }   // a different list: links don't apply
             UserDefaults.standard.set(existing.calendarIdentifier, forKey: "reminders.listID")
             return existing
+        }
+        // Don't quietly create a fresh empty list while tasks are linked: it would look like
+        // everything was deleted on the phone. iCloud may simply not have loaded yet.
+        guard state.links.isEmpty else {
+            throw NSError(domain: "Perch", code: 2, userInfo: [NSLocalizedDescriptionKey:
+                "The \"Perch\" list isn't in Reminders right now (iCloud may still be loading)"])
         }
         let cal = EKCalendar(for: .reminder, eventStore: ek)
         cal.title = Self.listName
@@ -113,12 +172,18 @@ import PerchCore
         return cal
     }
 
-    private func fetch(in list: EKCalendar) async -> [ReminderSnapshot] {
+    private func resetState() {
+        state = SyncState()
+        saveState()
+    }
+
+    /// nil when EventKit couldn't read the list (never treated as "empty").
+    private func fetch(in list: EKCalendar) async -> [ReminderSnapshot]? {
         let predicate = ek.predicateForReminders(in: [list])
         return await withCheckedContinuation { c in
-            ek.fetchReminders(matching: predicate) { reminders in
-                // Convert here so only Sendable values leave EventKit's queue.
-                c.resume(returning: (reminders ?? []).map(Self.snapshot))
+            // @Sendable: EventKit calls this on its own queue, not the main actor.
+            ek.fetchReminders(matching: predicate) { @Sendable reminders in
+                c.resume(returning: reminders?.map(Self.snapshot))
             }
         }
     }
@@ -134,40 +199,6 @@ import PerchCore
         return ReminderSnapshot(id: r.calendarItemIdentifier, title: r.title ?? "", isCompleted: r.isCompleted,
                                 completedAt: r.completionDate, day: day, time: time,
                                 modifiedAt: r.lastModifiedDate ?? r.creationDate ?? .distantPast)
-    }
-
-    private func apply(_ actions: [SyncAction], list: EKCalendar, snapshots: [ReminderSnapshot]) throws {
-        for action in actions {
-            switch action {
-            case .createReminder(let tid):
-                guard let t = planner.data.tasks.first(where: { $0.id == tid }) else { continue }
-                let r = EKReminder(eventStore: ek)
-                r.calendar = list
-                fill(r, from: t)
-                try ek.save(r, commit: false)
-                state.link(taskID: tid, reminderID: r.calendarItemIdentifier, fingerprint: SyncFingerprint(task: t))
-            case .updateReminder(let tid, let rid):
-                guard let t = planner.data.tasks.first(where: { $0.id == tid }),
-                      let r = ek.calendarItem(withIdentifier: rid) as? EKReminder else { continue }
-                fill(r, from: t)
-                try ek.save(r, commit: false)
-            case .deleteReminder(let rid):
-                if let r = ek.calendarItem(withIdentifier: rid) as? EKReminder { try ek.remove(r, commit: false) }
-            case .createTask(let snap):
-                let t = TaskItem(title: snap.title.isEmpty ? "Untitled" : snap.title, day: snap.day, time: snap.time,
-                                 isDone: snap.isCompleted, completedAt: snap.completedAt, createdAt: Date(), order: 0,
-                                 updatedAt: snap.modifiedAt)
-                planner.insertSynced(t)
-                state.link(taskID: t.id, reminderID: snap.id, fingerprint: SyncFingerprint(reminder: snap))
-            case .updateTask(let tid, let snap):
-                planner.applySynced(tid, { t in
-                    t.title = snap.title; t.isDone = snap.isCompleted; t.completedAt = snap.completedAt
-                    t.day = snap.day; t.time = snap.time
-                }, at: snap.modifiedAt)
-            case .deleteTask(let tid):
-                planner.deleteTask(tid)
-            }
-        }
     }
 
     private func fill(_ r: EKReminder, from t: TaskItem) {

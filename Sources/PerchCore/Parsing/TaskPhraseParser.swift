@@ -11,7 +11,19 @@ public struct ParsedTask: Equatable, Sendable {
 /// and the last time phrase are used; everything else stays in the title.
 public enum TaskPhraseParser {
     private enum Kind { case day, time }
-    private struct Match { var range: NSRange; var kind: Kind; var resolve: (Date, Calendar) -> (DayKey?, TimeOfDay?) }
+    private struct Match {
+        var range: NSRange
+        var kind: Kind
+        var resolve: (Date, Calendar) -> (DayKey?, TimeOfDay?)
+        /// When set, the match only counts if the text after it looks like the rest of a date/time
+        /// (end of text, punctuation or another date word) — so "at 5 guys" and "SAT prep" stay titles.
+        var needsDateTail = false
+    }
+
+    static let abbreviations: Set<String> = ["sun", "mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat"]
+    static var tailRegex: NSRegularExpression {
+        try! NSRegularExpression(pattern: #"^\s*($|[,.;!?)]|(at\s+)?\d|noon\b|midday\b|morning\b|afternoon\b|evening\b|tonight\b|today\b|tomorrow\b|tmrw\b|on\b|by\b|next\b|in\s+\d|("# + weekdayAlt + "|" + monthAlt + #")\b)"#, options: [.caseInsensitive])
+    }
 
     static let weekdayNames: [(String, Int)] = [
         ("sunday", 1), ("sun", 1), ("monday", 2), ("mon", 2), ("tuesday", 3), ("tues", 3), ("tue", 3),
@@ -38,13 +50,16 @@ public enum TaskPhraseParser {
         let ns = text as NSString
         let full = NSRange(location: 0, length: ns.length)
         var matches: [Match] = []
-        func each(_ p: String, _ kind: Kind, _ make: @escaping ([String?]) -> ((Date, Calendar) -> (DayKey?, TimeOfDay?))?) {
+        func each(_ p: String, _ kind: Kind, needsTail: (([String?]) -> Bool)? = nil,
+                  _ make: @escaping ([String?]) -> ((Date, Calendar) -> (DayKey?, TimeOfDay?))?) {
             for m in rx(p).matches(in: text, range: full) {
                 let groups = (0..<m.numberOfRanges).map { i -> String? in
                     let r = m.range(at: i)
                     return r.location == NSNotFound ? nil : ns.substring(with: r).lowercased()
                 }
-                if let f = make(groups) { matches.append(Match(range: m.range, kind: kind, resolve: f)) }
+                if let f = make(groups) {
+                    matches.append(Match(range: m.range, kind: kind, resolve: f, needsDateTail: needsTail?(groups) ?? false))
+                }
             }
         }
         let today = DayKey(now, calendar: calendar)
@@ -59,7 +74,10 @@ public enum TaskPhraseParser {
                 }
             }
         }
-        each(#"(?:(?:on|by)\s+)?(?:next\s+)?("# + weekdayAlt + ")", .day) { g in
+        // Short forms ("sat", "sun", "wed") are also ordinary words; without "on/by/next" they need a date-like tail.
+        each(#"(?:(on|by|next|this)\s+)?("# + weekdayAlt + ")", .day,
+             needsTail: { g in g[1] == nil && abbreviations.contains(g[2] ?? "") }) { g in
+            let g = [g[0], g[2]]
             guard let wd = weekdayNames.first(where: { $0.0 == g[1] })?.1 else { return nil }
             return { now, cal in
                 let current = cal.component(.weekday, from: now)
@@ -93,7 +111,7 @@ public enum TaskPhraseParser {
             guard let h = Int(g[1] ?? ""), let m = Int(g[2] ?? "") else { return nil }
             return { _, _ in (nil, TimeOfDay(hour: h, minute: m)) }
         }
-        each(#"at\s+(\d{1,2})"#, .time) { g in
+        each(#"at\s+(\d{1,2})"#, .time, needsTail: { _ in true }) { g in
             guard var h = Int(g[1] ?? ""), (0...23).contains(h) else { return nil }
             if (1...7).contains(h) { h += 12 }     // "at 5" means 5pm
             return { _, _ in (nil, TimeOfDay(hour: h, minute: 0)) }
@@ -102,6 +120,13 @@ public enum TaskPhraseParser {
         each(#"(?:this\s+|in\s+the\s+)?(morning|afternoon|evening)"#, .time) { g in
             let h = ["morning": 9, "afternoon": 14, "evening": 18][g[1] ?? ""] ?? 9
             return { _, _ in (nil, TimeOfDay(hour: h, minute: 0)) }
+        }
+
+        let tail = tailRegex
+        matches.removeAll { m in
+            guard m.needsDateTail else { return false }
+            let after = ns.substring(from: m.range.location + m.range.length)
+            return tail.firstMatch(in: after, range: NSRange(location: 0, length: (after as NSString).length)) == nil
         }
 
         // Drop matches overlapping an earlier-starting longer match (e.g. "17:30" inside "5:30pm").
@@ -117,6 +142,12 @@ public enum TaskPhraseParser {
         var day = dayMatch.map { $0.resolve(now, calendar) }?.0
         var time = timeMatch.map { $0.resolve(now, calendar) }?.1
         if let dm = dayMatch, time == nil { time = dm.resolve(now, calendar).1 }   // "tonight"
+        // "tonight at 9" / "tonight 9:30" mean the evening.
+        if let dm = dayMatch, ns.substring(with: dm.range).lowercased().contains("tonight"), var t = time,
+           (1...11).contains(t.hour), let tm = timeMatch, !ns.substring(with: tm.range).lowercased().contains("am") {
+            t.hour += 12
+            time = t
+        }
         if day == nil, let t = time {
             let comps = calendar.dateComponents([.hour, .minute], from: now)
             let passed = (t.hour, t.minute) <= (comps.hour ?? 0, comps.minute ?? 0)
@@ -129,6 +160,7 @@ public enum TaskPhraseParser {
         }
         let cleaned = (title as String)
             .components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: " ")
+            .replacingOccurrences(of: " ,", with: ",")
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,;-–"))
         return ParsedTask(title: stripDangling(cleaned), day: day, time: time)
     }

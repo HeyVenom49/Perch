@@ -128,3 +128,42 @@ struct SyncWorld {
         expect(w.lastActions.isEmpty, "settled")
     }
 }
+
+@MainActor func runSyncSafetyChecks() {
+    let t0 = local("2026-12-03 09:00")
+    func task(_ title: String) -> TaskItem {
+        TaskItem(title: title, day: DayKey(string: "2026-12-03"), createdAt: t0, order: 1, updatedAt: t0)
+    }
+    suite("empty or failed read never deletes everything") {
+        var w = SyncWorld()
+        w.tasks = [task("a"), task("b"), task("c")]
+        w.sync(at: t0)
+        expect(ReminderSync.looksLikeBadRead(reminders: [], state: w.state), "all linked reminders missing → bad read")
+        var partial = w.reminders; partial.removeFirst()
+        expect(!ReminderSync.looksLikeBadRead(reminders: partial, state: w.state), "one deleted on phone is normal")
+        expect(!ReminderSync.looksLikeBadRead(reminders: [], state: SyncState()), "nothing linked yet is fine")
+        var big = SyncWorld()
+        big.tasks = (0..<10).map { task("t\($0)") }
+        big.sync(at: t0)
+        expect(ReminderSync.looksLikeBadRead(reminders: Array(big.reminders.prefix(4)), state: big.state),
+               "most of many missing → bad read")
+        var one = SyncWorld()
+        one.tasks = [task("solo")]
+        one.sync(at: t0)
+        expect(!ReminderSync.looksLikeBadRead(reminders: [], state: one.state), "a single link can really be deleted")
+    }
+    suite("clearing completed reminders keeps done tasks") {
+        var w = SyncWorld()
+        w.tasks = [task("finish")]
+        w.sync(at: t0)
+        w.tasks[0].isDone = true; w.tasks[0].completedAt = t0.addingTimeInterval(10); w.tasks[0].updatedAt = t0.addingTimeInterval(10)
+        w.sync(at: t0.addingTimeInterval(20))
+        expect(w.reminders[0].isCompleted, "completion synced")
+        w.reminders.removeAll()   // "Clear completed" on iPhone
+        w.sync(at: t0.addingTimeInterval(30))
+        expect(w.tasks.contains { $0.title == "finish" && $0.isDone }, "done task kept for history")
+        expect(w.state.links.isEmpty, "unlinked")
+        w.sync(at: t0.addingTimeInterval(40))
+        expect(w.lastActions.isEmpty, "not re-pushed")
+    }
+}

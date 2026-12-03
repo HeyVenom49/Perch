@@ -61,7 +61,8 @@ struct ClipsView: View {
         case .link(let u): return NSItemProvider(object: u as NSURL)
         case .image(let d):
             let p = NSItemProvider()
-            p.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { done in
+            // @Sendable: the drag system calls this off the main thread.
+            p.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { @Sendable done in
                 done(d, nil); return nil
             }
             return p

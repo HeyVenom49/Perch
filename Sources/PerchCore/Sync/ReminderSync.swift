@@ -55,6 +55,16 @@ public enum SyncAction: Equatable, Sendable {
 /// Two-way reconciliation between Perch tasks and the Reminders list. Pure: the caller applies
 /// the actions and records links for created items with `SyncState.link`.
 public enum ReminderSync {
+    /// True when the read looks broken rather than like real deletions: every linked reminder is
+    /// missing (with 2+ links), or more than half of 6+ links are. The caller must then skip the sync.
+    public static func looksLikeBadRead(reminders: [ReminderSnapshot], state: SyncState) -> Bool {
+        let linked = state.links.count
+        guard linked >= 2 else { return false }
+        let present = Set(reminders.map(\.id))
+        let missing = state.links.values.filter { !present.contains($0) }.count
+        return missing == linked || (linked > 5 && missing * 2 > linked)
+    }
+
     public static func reconcile(tasks: [TaskItem], reminders: [ReminderSnapshot],
                                  state: SyncState) -> (actions: [SyncAction], state: SyncState) {
         var s = state
@@ -91,8 +101,9 @@ public enum ReminderSync {
             case let (t?, nil):
                 s.unlink(tid)
                 // Deleted on the phone: delete the task unless it changed since; then the reminder is recreated.
+                // Done tasks are only unlinked ("Clear completed" on iPhone shouldn't erase Perch's history).
                 if SyncFingerprint(task: t) == last {
-                    actions.append(.deleteTask(taskID: tid))
+                    if !t.isDone { actions.append(.deleteTask(taskID: tid)) }
                 } else {
                     actions.append(.createReminder(taskID: tid))
                 }
