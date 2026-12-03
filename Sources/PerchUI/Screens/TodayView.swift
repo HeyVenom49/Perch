@@ -1,4 +1,5 @@
 import SwiftUI
+import PerchCore
 
 public struct TodayActions {
     public var setWeek: (Bool) -> Void = { _ in }
@@ -18,12 +19,22 @@ public struct TodayView: View {
     let actions: TodayActions
     let addField: (_ inbox: Bool) -> AnyView
     let row: (TaskRowModel) -> AnyView
+    /// Drop a dragged task (its UUID string) onto a day (nil = Inbox). Returns whether it was accepted.
+    let dropTask: (UUID, DayKey?) -> Bool
+    let today: DayKey?
 
     public init(model: TodayModel, actions: TodayActions = TodayActions(),
                 addField: @escaping (Bool) -> AnyView = { inbox in AnyView(AddFieldPlaceholder(inbox: inbox)) },
-                row: ((TaskRowModel) -> AnyView)? = nil) {
+                row: ((TaskRowModel) -> AnyView)? = nil, today: DayKey? = nil,
+                dropTask: @escaping (UUID, DayKey?) -> Bool = { _, _ in false }) {
         self.model = model; self.actions = actions; self.addField = addField
         self.row = row ?? { m in AnyView(TaskLine(m)) }
+        self.today = today; self.dropTask = dropTask
+    }
+
+    private func drop(_ ids: [String], to day: DayKey?) -> Bool {
+        guard let s = ids.first, let id = UUID(uuidString: s) else { return false }
+        return dropTask(id, day)
     }
 
     public var body: some View {
@@ -43,12 +54,17 @@ public struct TodayView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if model.isWeek {
                             ForEach(model.week) { day in
-                                Text(day.heading).ptype(.sectionTitle).foregroundStyle(Ink.secondary)
-                                    .padding(.top, 10).padding(.bottom, 2)
-                                if day.tasks.isEmpty {
-                                    Text("Nothing planned").ptype(.meta).foregroundStyle(Ink.tertiary).frame(height: 22)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(day.heading).ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                                        .padding(.top, 10).padding(.bottom, 2)
+                                    if day.tasks.isEmpty {
+                                        Text("Nothing planned").ptype(.meta).foregroundStyle(Ink.tertiary).frame(height: 22)
+                                    }
+                                    ForEach(day.tasks) { row($0) }
                                 }
-                                ForEach(day.tasks) { row($0) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(.rect)
+                                .dropDestination(for: String.self) { ids, _ in drop(ids, to: day.day) }
                             }
                         } else {
                             if model.today.isEmpty {
@@ -68,6 +84,8 @@ public struct TodayView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .contentShape(.rect)
+            .dropDestination(for: String.self) { ids, _ in model.isWeek ? false : drop(ids, to: today) }
 
             ColumnDivider()
 
@@ -88,6 +106,8 @@ public struct TodayView: View {
                 }
             }
             .frame(width: 196, alignment: .topLeading)
+            .contentShape(.rect)
+            .dropDestination(for: String.self) { ids, _ in drop(ids, to: nil) }
         }
     }
 }

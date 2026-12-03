@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import PerchCore
+import PerchUI
 
 /// Small meeting banner shown at the top of a screen while a full-screen app is in front.
 @MainActor final class BannerPanel {
@@ -14,8 +15,12 @@ import PerchCore
     func show(_ alert: PerchAlert, on screen: NSScreen) {
         let p = panel ?? makePanel()
         panel = p
-        let host = FirstMouseHostingView(rootView: AnyView(BannerView(alert: alert, onJoin: { [weak self] in self?.onJoin() },
-                                                                      onDismiss: { [weak self] in self?.onDismiss() })))
+        var hasJoin = false
+        if case .meeting(_, let url) = alert.kind { hasJoin = url != nil }
+        let host = FirstMouseHostingView(rootView: AnyView(
+            BannerView(title: alert.title, time: "\(alert.subjectTime.formatted(date: .omitted, time: .shortened))",
+                       hasJoin: hasJoin, join: { [weak self] in self?.onJoin() }, dismiss: { [weak self] in self?.onDismiss() })
+                .environment(\.colorScheme, .dark)))
         host.sizingOptions = []
         p.contentView = host
         let frame = CGRect(x: screen.frame.midX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height - 10,
@@ -46,29 +51,3 @@ import PerchCore
     }
 }
 
-private struct BannerView: View {
-    let alert: PerchAlert
-    let onJoin: () -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "calendar").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.amber)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(alert.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                Text(alert.subjectTime.formatted(date: .omitted, time: .shortened))
-                    .font(Theme.numeral(size: 11)).foregroundStyle(Theme.secondary)
-            }
-            Spacer()
-            if case .meeting(_, let url) = alert.kind, url != nil {
-                PrimaryButton(title: "Join", symbol: nil, action: onJoin)
-            }
-            SecondaryButton(title: "Dismiss", symbol: nil, action: onDismiss)
-        }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black, in: .rect(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.hairline))
-        .preferredColorScheme(.dark)
-    }
-}

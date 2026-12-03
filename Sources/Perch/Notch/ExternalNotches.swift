@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import PerchCore
+import PerchUI
 
 /// Draws a virtual notch at the top centre of every display other than the home (built-in) one.
 /// Clicking it opens Perch on that display.
@@ -33,9 +34,9 @@ import PerchCore
             let panel = NotchPanel()
             let controller = controller
             let host = FirstMouseHostingView(rootView: AnyView(
-                NotchShape(topRadius: 6, bottomRadius: 10)
+                NotchPanelShape(top: 6, bottom: 10)
                     .fill(Color.black)
-                    .contentShape(NotchShape(topRadius: 6, bottomRadius: 10))
+                    .contentShape(NotchPanelShape(top: 6, bottom: 10))
                     .onTapGesture { controller.open() }
                     .dropDestination(for: URL.self) { _, _ in false } isTargeted: { over in
                         if over { controller.openForDrop() }

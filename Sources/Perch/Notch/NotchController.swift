@@ -1,10 +1,11 @@
 import AppKit
 import SwiftUI
 import PerchCore
+import PerchUI
 
 enum EarsContent: Equatable {
     case none
-    case focus(text: String, paused: Bool)
+    case focus(text: String, paused: Bool, lastMinute: Bool)
     case music
 }
 
@@ -16,7 +17,19 @@ enum EarsContent: Equatable {
     var focusEars: EarsContent = .none { didSet { updateEars() } }
     var musicPlaying = false { didSet { updateEars() } }
     private func updateEars() { ears = focusEars != .none ? focusEars : (musicPlaying ? .music : .none) }
-    var openSize = CGSize(width: 640, height: 380) { didSet { if isOpen { layoutOpen() } } }
+    /// Where you are in the open panel.
+    private(set) var place: Place = .home
+    /// Home hugs its content; RootView reports the measured height.
+    var homeHeight: CGFloat = Place.home.height {
+        didSet { if isOpen, place == .home, abs(homeHeight - oldValue) > 0.5 { layoutOpen() } }
+    }
+    /// Set when "Add task" on Home should land in the Today field.
+    var wantsTaskFocus = false
+    /// Opens the Settings window (set by the app delegate).
+    @ObservationIgnored var openSettings: () -> Void = {}
+    var openSize: CGSize { CGSize(width: 720, height: place == .home ? homeHeight : Place.today.height) }
+    var notchWidth: CGFloat { notch.width }
+    static let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
     /// Size of the closed black shape (notch plus ears).
     private(set) var closedSize = CGSize(width: 200, height: 32)
     /// Horizontal offset of the notch centre from the window centre (non-zero when the open panel is clamped).
@@ -87,14 +100,30 @@ enum EarsContent: Equatable {
 
     /// ⌥N: opens; on a hover-opened panel, gives it the keyboard instead of closing it.
     func toggle() {
-        if isOpen && panel.isKeyWindow { close() } else { open() }
+        if isOpen && panel.isKeyWindow { close() } else { open(place: isOpen ? place : .home) }
+    }
+
+    /// Moves between places, springing the panel to the new size.
+    func navigate(to p: Place) {
+        guard p != place else { return }
+        // The screen being left may hold a text field with input; let it go first, or macOS leaves its
+        // text-input helper window behind (and it takes the keyboard).
+        releaseTextInput()
+        let growing = (p == .home ? homeHeight : Place.today.height) > openSize.height
+        withAnimation(Self.spring) { place = p }
+        guard isOpen else { return }
+        if growing { layoutOpen() } else {
+            // Shrink the window after the shape has animated down, so nothing is cut off mid-spring.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                MainActor.assumeIsolated { if let self, self.isOpen, self.place == p { self.layoutOpen() } }
+            }
+        }
     }
 
     /// Files are being dragged over the notch: open on the Shelf so they can be dropped.
     func openForDrop() {
-        guard !isOpen else { return }   // already open (e.g. dragging a clip out): leave the tab alone
-        UserDefaults.standard.set(PanelTab.shelf.rawValue, forKey: PanelTab.defaultsKey)
-        open(takeFocus: false)
+        guard !isOpen else { return }   // already open (e.g. dragging a clip out): stay where you are
+        open(takeFocus: false, place: .shelf)
         startHoverTracking()   // closes again if the drag leaves without dropping
     }
 
@@ -103,13 +132,15 @@ enum EarsContent: Equatable {
 
     /// `takeFocus: false` shows the panel without taking the keyboard (used by alerts, so
     /// typing in another app is never hijacked). A click or ⌥N gives it focus.
-    func open(takeFocus: Bool = true) {
+    func open(takeFocus: Bool = true, place target: Place = .home) {
+        if isOpen { navigate(to: target) }
+        else { place = target }
         closeWork?.cancel()
         hoverWork?.cancel()
         if takeFocus { stopHoverTracking() }   // a click or ⌥N means you want it to stay
         screen = Self.screenUnderPointer() ?? Self.homeScreen()
         layoutOpen()
-        withAnimation(Theme.spring) { isOpen = true }   // must precede makeKey: canBecomeKey checks isOpen
+        withAnimation(Self.spring) { isOpen = true }   // must precede makeKey: canBecomeKey checks isOpen
         panel.orderFrontRegardless()
         if takeFocus {
             panel.makeKey()
@@ -136,7 +167,7 @@ enum EarsContent: Equatable {
             startSuppressionWatch()
         }
         removeMonitors()
-        withAnimation(Theme.spring) { isOpen = false }
+        withAnimation(Self.spring) { isOpen = false }
         panel.resignKey()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
@@ -163,9 +194,7 @@ enum EarsContent: Equatable {
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.isOpen, self.pointerIsOverNotchArea(), NSEvent.pressedMouseButtons == 0 else { return }
-                if case .music = self.ears { UserDefaults.standard.set(PanelTab.music.rawValue, forKey: PanelTab.defaultsKey) }
-                if case .focus = self.ears { UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey) }
-                self.open(takeFocus: false)
+                self.open(takeFocus: false, place: self.ears == .none ? .home : .playing)
                 self.startHoverTracking()
             }
         }
@@ -279,7 +308,10 @@ enum EarsContent: Equatable {
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] event in
             guard let self, self.isOpen, event.keyCode == 53 else { return event } // Esc
-            MainActor.assumeIsolated { self.close() }
+            // In a text field Esc belongs to the field first; otherwise: back to Home, then close.
+            MainActor.assumeIsolated {
+                if self.place != .home { self.navigate(to: .home) } else { self.close() }
+            }
             return nil
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown], handler: { [weak self] event in

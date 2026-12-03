@@ -23,14 +23,13 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Panel") {
-                LabeledSlider(title: "Width", value: $settings.panel.width, range: PanelSettings.widthRange, format: "%.0f pt")
-                LabeledSlider(title: "Height", value: $settings.panel.height, range: PanelSettings.heightRange, format: "%.0f pt")
-                LabeledSlider(title: "Text size", value: $settings.panel.textScale, range: PanelSettings.textScaleRange, format: "%.2f×")
-                HStack {
-                    Button("Reset") { settings.panel = PanelSettings() }
-                    Spacer()
-                    Button("Preview panel", action: onPreview)
+                Picker("Text size", selection: Binding(
+                    get: { Self.textSizes.min { abs($0.1 - settings.panel.textScale) < abs($1.1 - settings.panel.textScale) }!.1 },
+                    set: { settings.panel.textScale = $0 })) {
+                    ForEach(Self.textSizes, id: \.1) { Text($0.0).tag($0.1) }
                 }
+                .pickerStyle(.segmented)
+                Button("Show the panel", action: onPreview)
             }
             Section("General") {
                 Toggle("Open Perch at login", isOn: $launchAtLogin)
@@ -138,6 +137,8 @@ struct SettingsView: View {
         .frame(width: 420)
         .fixedSize()
     }
+
+    static let textSizes: [(String, Double)] = [("Small", 0.92), ("Default", 1.0), ("Large", 1.1)]
 
     static let links: [(String, String)] = [
         ("perch://add?text=call%20mom%20tomorrow%20at%205pm", "Add a task (plain-English dates; use %20 for spaces)"),

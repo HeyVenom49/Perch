@@ -21,6 +21,13 @@ import PerchCore
     @ObservationIgnored private var ticker: Timer?
 
     static let presets = [15, 25, 45, 60]
+    /// The length chosen in Playing (remembered).
+    var selectedMinutes = UserDefaults.standard.object(forKey: "focus.minutes") as? Int ?? 25 {
+        didSet { UserDefaults.standard.set(selectedMinutes, forKey: "focus.minutes") }
+    }
+    var stopwatchMode = UserDefaults.standard.bool(forKey: "focus.stopwatch") {
+        didSet { UserDefaults.standard.set(stopwatchMode, forKey: "focus.stopwatch") }
+    }
 
     init(store: PlannerStore, controller: NotchController) {
         self.store = store
@@ -116,8 +123,7 @@ import PerchCore
         player.stop()
         NSSound(named: "Glass")?.play()
         updateEars()
-        UserDefaults.standard.set(PanelTab.focus.rawValue, forKey: PanelTab.defaultsKey)
-        controller.open(takeFocus: false)   // never steal typing from another app
+        controller.open(takeFocus: false, place: .playing)   // never steal typing from another app
     }
 
     private func syncSound() {
@@ -127,7 +133,8 @@ import PerchCore
     private func updateEars() {
         guard let timer else { controller.focusEars = .none; return }
         let text = timer.phase == .finished ? "Done" : Self.format(displaySeconds)
-        controller.focusEars = .focus(text: text, paused: timer.phase == .paused)
+        let last = timer.isRunning && timer.mode != .stopwatch && displaySeconds < 60
+        controller.focusEars = .focus(text: text, paused: timer.phase == .paused, lastMinute: last)
     }
 
     static func format(_ seconds: TimeInterval) -> String {

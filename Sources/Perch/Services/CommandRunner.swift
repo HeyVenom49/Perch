@@ -1,5 +1,6 @@
 import AppKit
 import PerchCore
+import PerchUI
 
 /// Runs perch:// commands from Shortcuts, Siri (via Shortcuts), scripts or links.
 @MainActor final class CommandRunner {
@@ -44,13 +45,7 @@ import PerchCore
         case .focusStop:
             focus.stop()
         case .open(let tab):
-            let panelTab: PanelTab? = switch tab {
-            case "tasks": .today
-            case let t?: PanelTab(rawValue: t)
-            case nil: nil
-            }
-            if let panelTab { UserDefaults.standard.set(panelTab.rawValue, forKey: PanelTab.defaultsKey) }
-            controller.open()
+            controller.open(place: Place.from(tab: tab) ?? .home)
             return   // opening is the point: keep Perch in front
         case .today:
             Task {

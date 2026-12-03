@@ -19,8 +19,8 @@ struct NoteTextView: NSViewRepresentable {
         tv.isRichText = false
         tv.allowsUndo = true
         tv.drawsBackground = false
-        tv.textColor = NSColor(white: 0.95, alpha: 1)
-        tv.insertionPointColor = NSColor(red: 1, green: 0.71, blue: 0.28, alpha: 1)
+        tv.textColor = .white
+        tv.insertionPointColor = .white
         tv.font = .systemFont(ofSize: fontSize)
         tv.textContainerInset = NSSize(width: 4, height: 6)
         tv.isAutomaticQuoteSubstitutionEnabled = false

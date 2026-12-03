@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import PerchCore
 import CoreSpotlight
+import PerchUI
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
@@ -53,8 +54,6 @@ import CoreSpotlight
         }
         notch.musicPlaying = music.nowPlaying?.isPlaying ?? false
         focus = engine
-        applyPanelSize()
-        observePanelSettings()
 
         hotKey = HotKey(keyCode: HotKey.optionN.keyCode, modifiers: HotKey.optionN.modifiers) { [weak self] in
             self?.notch.toggle()
@@ -69,6 +68,7 @@ import CoreSpotlight
                                                   reminders: reminders, spotlight: spotlight,
                                                   externalNotches: externalNotches,
                                                   notch: notch) { [weak self] in self?.notch.open() }
+        notch.openSettings = { [weak self] in self?.settingsWindow.show() }
         buildStatusItem()
         installEditMenu()
         observePanelForNoteFlush()
@@ -120,25 +120,8 @@ import CoreSpotlight
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
                      restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
         guard userActivity.activityType == CSSearchableItemActionType else { return false }
-        UserDefaults.standard.set(PanelTab.today.rawValue, forKey: PanelTab.defaultsKey)
-        notch.open()
+        notch.open(place: .today)
         return true
-    }
-
-    private func applyPanelSize() {
-        let p = AppSettings.shared.panel
-        notch.openSize = CGSize(width: p.width, height: p.height)
-    }
-
-    private func observePanelSettings() {
-        withObservationTracking { _ = AppSettings.shared.panel } onChange: { [weak self] in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self?.applyPanelSize()
-                    self?.observePanelSettings()
-                }
-            }
-        }
     }
 
     private func buildStatusItem() {
