@@ -7,16 +7,63 @@ enum EarsContent: Equatable {
     case none
     case focus(text: String, paused: Bool, lastMinute: Bool, progress: Double)
     case music
+    case charging(percent: Int)
+    case meeting(MeetingCountdown)
+
+    /// What the ears draw: music takes the live cover and bars, a meeting its calendar's colour.
+    /// Shared by the MacBook notch and every external one.
+    @MainActor func model(music: MusicController, audio: AudioLevels) -> EarsModel? {
+        switch self {
+        case .none: nil
+        case .focus(let text, let paused, let last, let progress):
+            .focus(text: text, paused: paused, lastMinute: last, progress: progress)
+        case .music: .music(artwork: music.artwork, playing: music.nowPlaying?.isPlaying ?? false, levels: audio.levels)
+        case .charging(let percent): .charging(percent: percent)
+        case .meeting(let m): .meeting(title: m.title, minutes: m.minutes, color: Color(hex: m.colorHex) ?? Ink.secondary)
+        }
+    }
+}
+
+/// The ears beside a closed notch, live with the music and the audio levels. Its own view, so 30 Hz
+/// level updates redraw only the ears.
+struct LiveEarsView: View {
+    @Environment(NotchController.self) private var controller
+    @Environment(MusicController.self) private var music
+    @Environment(AudioLevels.self) private var audio
+
+    var body: some View {
+        if let model = controller.ears.model(music: music, audio: audio) {
+            EarsView(model: model, earWidth: NotchController.earWidth)
+        }
+    }
 }
 
 /// Owns the notch panel: where it sits, whether it's open, and what shows beside the notch.
 @MainActor @Observable final class NotchController {
     private(set) var isOpen = false
     private(set) var ears: EarsContent = .none { didSet { if oldValue != ears, !isOpen { layoutClosed() } } }
-    /// The focus timer wins over music.
+    /// The ears' inputs; `EarsKind.winner` picks one (charging > focus > meeting > music).
     var focusEars: EarsContent = .none { didSet { updateEars() } }
     var musicPlaying = false { didSet { updateEars() } }
-    private func updateEars() { ears = focusEars != .none ? focusEars : (musicPlaying ? .music : .none) }
+    /// Battery percent for the 3 s after the Mac is plugged in.
+    var chargingEars: Int? { didSet { updateEars() } }
+    /// The next meeting within ten minutes (countdown setting on, its alert not on screen).
+    var meetingEars: MeetingCountdown? { didSet { updateEars() } }
+    private func updateEars() {
+        var candidates: [EarsKind] = []
+        if chargingEars != nil { candidates.append(.charging) }
+        if focusEars != .none { candidates.append(.focus) }
+        if meetingEars != nil { candidates.append(.meeting) }
+        if musicPlaying { candidates.append(.music) }
+        let next: EarsContent = switch EarsKind.winner(candidates) {
+        case .none: .none
+        case .music: .music
+        case .meeting: meetingEars.map { .meeting($0) } ?? .none
+        case .focus: focusEars
+        case .charging: chargingEars.map { .charging(percent: $0) } ?? .none
+        }
+        if next != ears { ears = next }
+    }
     /// Where you are in the open panel.
     private(set) var place: Place = .home
     /// Home hugs its content; RootView reports the measured height.
@@ -166,12 +213,13 @@ enum EarsContent: Equatable {
     // MARK: Open / close
 
     /// ⌥N: opens; on a hover-opened panel, gives it the keyboard instead of closing it.
-    /// Where the ears lead: the timer to Focus, music to Music, nothing to Home.
+    /// Where the ears lead: the timer to Focus, music to Music, a meeting to Up next, charging and nothing to Home.
     var earsPlace: Place {
         switch ears {
-        case .none: .home
+        case .none, .charging: .home
         case .focus: .focus
         case .music: .playing
+        case .meeting: .upNext
         }
     }
 

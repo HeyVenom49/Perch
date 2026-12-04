@@ -24,6 +24,7 @@ import PerchUI
     private var externalNotches: ExternalNotches!
     private var lookStore: LookStore!
     private var audioLevels: AudioLevels!
+    private var powerWatcher: PowerWatcher!
     /// URLs that arrive before launch finishes (Perch opened by a link).
     private var pendingURLs: [URL] = []
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
@@ -47,6 +48,10 @@ import PerchUI
         let reminders = RemindersSync(planner: store)
         self.reminders = reminders
         self.calendar = calendar
+        let lookStore = LookStore()
+        let audioLevels = AudioLevels()
+        self.lookStore = lookStore
+        self.audioLevels = audioLevels
         var engine: FocusEngine!
         var alertCenter: AlertCenter!
         notch = NotchController { controller in
@@ -55,7 +60,7 @@ import PerchUI
             return NotchRootView().environment(controller).environment(store).environment(engine)
                 .environment(calendar).environment(alertCenter).environment(clips)
                 .environment(music).environment(dictation).environment(prompts).environment(shelf)
-                .environment(reminders).environment(outputs)
+                .environment(reminders).environment(outputs).environment(lookStore).environment(audioLevels)
         }
         alerts = alertCenter
         music.onChange = { [weak self] in
@@ -73,13 +78,16 @@ import PerchUI
         }
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
-        lookStore = LookStore()
-        let notch = notch!, lookStore = lookStore!
+        let notch = notch!
         notch.setGlow(CoverGlowView(shown: notch.glowPanel.shown).environment(notch).environment(music).environment(lookStore)) {
             CoverGlowView.isVisible(controller: notch, music: music, look: lookStore)
         }
-        audioLevels = AudioLevels()
-        externalNotches = ExternalNotches(controller: notch, music: music, look: lookStore)
+        externalNotches = ExternalNotches(controller: notch, music: music, look: lookStore, audio: audioLevels)
+        powerWatcher = PowerWatcher(controller: notch, look: lookStore)
+        alerts.onChange = { [weak self] in self?.updateCountdown() }
+        updateCountdown()
+        observeLook()
+        updateLevelsWanted()
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                   reminders: reminders, spotlight: spotlight,
                                                   externalNotches: externalNotches,
@@ -92,6 +100,35 @@ import PerchUI
         if notch.showingWelcome { notch.open() }   // first start: say hello
         pendingURLs.forEach { commands.handle($0) }
         pendingURLs.removeAll()
+    }
+
+    /// The meeting countdown ears: the next event within ten minutes, unless its alert card is showing.
+    private func updateCountdown() {
+        let next = lookStore.settings.countdown
+            ? NotchMoments.countdown(events: calendar.events, now: Date(),
+                                     suppressedEventIDs: Set([alerts.currentMeetingEventID].compactMap { $0 }))
+            : nil
+        if notch.meetingEars != next { notch.meetingEars = next }   // only when the minutes (or meeting) change
+    }
+
+    /// Switching the countdown on or off applies right away, not at the next tick.
+    private func observeLook() {
+        withObservationTracking { _ = lookStore.settings.countdown } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateCountdown(); self?.observeLook() } }
+        }
+    }
+
+    /// The tap runs only while its bars can be seen: visualiser on, music playing, and either the closed notch
+    /// shows the music ears or the open panel is on Music.
+    private func updateLevelsWanted() {
+        let notch = notch!, look = lookStore!
+        let wanted = withObservationTracking {
+            look.settings.visualiser && notch.musicPlaying
+                && ((!notch.isOpen && notch.ears == .music) || (notch.isOpen && notch.place == .playing))
+        } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateLevelsWanted() } }
+        }
+        if audioLevels.wanted != wanted { audioLevels.wanted = wanted }
     }
 
     /// Perch has no visible menu bar (no Dock icon), but text fields still need ⌘A/⌘C/⌘V/⌘X/⌘Z,

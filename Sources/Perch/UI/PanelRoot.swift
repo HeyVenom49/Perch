@@ -13,6 +13,7 @@ struct PanelRoot: View {
     @Environment(ClipWatcher.self) private var clips
     @Environment(MusicController.self) private var music
     @Environment(AudioOutputs.self) private var outputs
+    @Environment(LookStore.self) private var look
     @Environment(DayPrompts.self) private var prompts
     @Environment(ShelfService.self) private var shelf
     @AppStorage("tasks.mode") private var mode = "day"
@@ -81,7 +82,8 @@ struct PanelRoot: View {
         TimelineView(.periodic(from: .now, by: tick)) { ctx in
             PanelFrame(place: place, date: Format.homeDate(ctx.date),
                        height: place == .home ? nil : Place.today.height, notchGap: controller.notchWidth + 8,
-                       drawsBackground: false, open: { controller.navigate(to: $0) }, settings: { controller.openSettings() }) {
+                       drawsBackground: false, wash: place == .home ? homeWash : nil,
+                       open: { controller.navigate(to: $0) }, settings: { controller.openSettings() }) {
                 let alert = alertModel(now: ctx.date)
                 let hasStrips = store.lastError != nil || alert != nil
                 VStack(alignment: .leading, spacing: 12) {
@@ -116,6 +118,12 @@ struct PanelRoot: View {
             }
         }
         .onAppear { prompts.panelOpened() }   // daily Plan / Wrap up check on every open
+    }
+
+    /// Home takes a faint wash of the cover's colour while music plays (nil with "Colour from album art" off).
+    private var homeWash: Color? {
+        guard music.nowPlaying?.isPlaying == true else { return nil }
+        return CoverGlowView.palette(music: music, look: look)?.primary
     }
 
     @ViewBuilder private func screen(_ place: Place, now: Date) -> some View {
@@ -353,7 +361,7 @@ struct PanelRoot: View {
 
     private func playingScreen(now: Date) -> some View {
         let (model, a) = playingParts(now: now)
-        return PlayingView(model: model, actions: a, scrubber: AnyView(Scrubber()))
+        return LivePlayingView(model: model, actions: a)
     }
 
     private func focusScreen(now: Date) -> some View {
@@ -503,5 +511,20 @@ private struct Scrubber: View {
                 .controlSize(.mini)   // tinted by the Music page with the cover's colour
             }
         }
+    }
+}
+
+/// Music with its visualiser band. Its own view, so 30 Hz level updates redraw only this screen.
+private struct LivePlayingView: View {
+    let model: PlayingModel
+    let actions: PlayingActions
+    @Environment(AudioLevels.self) private var audio
+    @Environment(LookStore.self) private var look
+    @Environment(MusicController.self) private var music
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        PlayingView(model: model, actions: actions, scrubber: AnyView(Scrubber()), levels: audio.levels,
+                    palette: CoverGlowView.palette(music: music, look: look), reduceMotion: reduceMotion)
     }
 }

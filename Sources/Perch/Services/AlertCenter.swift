@@ -5,6 +5,12 @@ import PerchCore
 @MainActor @Observable final class AlertCenter {
     private var alertQueue = AlertQueue()
     var current: PerchAlert? { alertQueue.current }
+    /// The meeting whose alert is on screen; its countdown ears step aside while the card shows.
+    var currentMeetingEventID: String? {
+        if case .meeting(let id, _) = current?.kind { id } else { nil }
+    }
+    /// Runs after every tick (about every 10 s) and whenever the current alert changes: the countdown follows it.
+    @ObservationIgnored var onChange: () -> Void = {}
 
     var leadMinutes: Int {
         didSet {
@@ -57,6 +63,7 @@ import PerchCore
             banner.hide()
             current == nil ? closeIfWeOpened() : present()
         }
+        onChange()
     }
 
     /// Shows the current alert: chime, then notch card, or a banner over a full-screen app.
@@ -103,6 +110,7 @@ import PerchCore
     func dismiss() {
         banner.hide()
         if alertQueue.dismiss(now: Date()) != nil { present() } else { closeIfWeOpened() }
+        onChange()
     }
 
     func snooze(minutes: Int) {

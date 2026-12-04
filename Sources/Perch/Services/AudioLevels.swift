@@ -25,6 +25,8 @@ import PerchCore
     }
 
     static let bands = 24
+    /// A tap that stays silent this long while music plays was most likely declined (macOS hands back silence).
+    static let silentFailAfter: TimeInterval = 5
     static let fftSize = 1024
     private static let log = Logger(subsystem: "Perch", category: "audio")
 
@@ -33,6 +35,8 @@ import PerchCore
     @ObservationIgnored private var analyzer = SpectrumAnalyzer(fftSize: AudioLevels.fftSize)
     @ObservationIgnored private var shaper = SpectrumShaper(bands: AudioLevels.bands, sampleRate: 48_000, fftSize: AudioLevels.fftSize)
     @ObservationIgnored private var lastTick: Date?
+    /// When the raw input went silent while levels were wanted; nil while there's sound.
+    @ObservationIgnored private var silentSince: Date?
     @ObservationIgnored private var probing = false
     @ObservationIgnored private var probeTask: Task<Void, Never>?
     @ObservationIgnored private var mono = [Float](repeating: 0, count: AudioLevels.fftSize)
@@ -53,13 +57,15 @@ import PerchCore
     }
 
     private func start() {
-        guard session == nil else { return }
+        // After a failure, wait for the user to switch the visualiser on again (probe clears `failed`).
+        guard session == nil, !failed else { return }
         do {
             let s = try TapSession.start(ringSize: Self.fftSize)
             session = s
             shaper = SpectrumShaper(bands: Self.bands, sampleRate: s.sampleRate, fftSize: Self.fftSize)
             analyzer = SpectrumAnalyzer(fftSize: Self.fftSize)
             lastTick = nil
+            silentSince = nil
             startTimer()
             Self.log.info("tap started at \(s.sampleRate, privacy: .public) Hz")
         } catch {
@@ -72,7 +78,8 @@ import PerchCore
     private func stop() {
         timer?.invalidate()
         timer = nil
-        levels = nil
+        silentSince = nil
+        if levels != nil { levels = nil }
         guard let s = session else { return }
         session = nil
         s.tearDown()
@@ -97,8 +104,22 @@ import PerchCore
         mono.withUnsafeMutableBufferPointer { s.ring.copyLatest(into: $0) }
         guard let mags = analyzer.magnitudes(mono: mono) else { return }
         let shaped = shaper.push(magnitudes: mags, dt: dt)
+        if failedSilent(now: now) { return }
         let next = shaper.isSilent || !wanted ? nil : shaped   // a bare probe publishes nothing
         if next != levels { levels = next }
+    }
+
+    /// `wanted` means the visualiser is on and music is playing, so a tap that stays silent is a declined
+    /// permission handing back zeros: report it like any other failure, stop the tap and keep the procedural
+    /// bars until the visualiser is switched on again.
+    private func failedSilent(now: Date) -> Bool {
+        guard wanted, shaper.isSilent else { silentSince = nil; return false }
+        guard let since = silentSince else { silentSince = now; return false }
+        guard now.timeIntervalSince(since) >= Self.silentFailAfter else { return false }
+        Self.log.error("tap silent for \(Self.silentFailAfter, privacy: .public) s while music plays; treating as declined")
+        failed = true
+        stop()
+        return true
     }
 }
 

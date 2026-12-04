@@ -13,13 +13,15 @@ import PerchUI
     @ObservationIgnored private let controller: NotchController
     @ObservationIgnored private let music: MusicController
     @ObservationIgnored private let look: LookStore
+    @ObservationIgnored private let audio: AudioLevels
     /// Each external panel with its bare notch rect (no ears) and the cover glow below it.
     @ObservationIgnored private var panels: [(panel: NSPanel, notch: CGRect, glow: GlowPanel)] = []
 
-    init(controller: NotchController, music: MusicController, look: LookStore) {
+    init(controller: NotchController, music: MusicController, look: LookStore, audio: AudioLevels) {
         self.controller = controller
         self.music = music
         self.look = look
+        self.audio = audio
         enabled = UserDefaults.standard.object(forKey: "externalNotches.enabled") as? Bool ?? true
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -54,7 +56,7 @@ import PerchUI
             let panel = NotchPanel()
             let controller = controller
             let host = FirstMouseHostingView(rootView: AnyView(
-                ExternalNotchView().environment(controller).environment(music)
+                ExternalNotchView().environment(controller).environment(music).environment(audio)
             ))
             host.sizingOptions = []
             host.onPointerEntered = { controller.pointerEntered() }
@@ -79,14 +81,11 @@ import PerchUI
 /// The external notch: black shape plus the shared live display.
 private struct ExternalNotchView: View {
     @Environment(NotchController.self) private var controller
-    @Environment(MusicController.self) private var music
 
     var body: some View {
         ZStack {
             NotchPanelShape(top: 6, bottom: 10).fill(Ink.panel)
-            if let model = ears {
-                EarsView(model: model, earWidth: NotchController.earWidth).transition(.opacity)
-            }
+            if controller.ears != .none { LiveEarsView().transition(.opacity) }
         }
         .contentShape(NotchPanelShape(top: 6, bottom: 10))
         .onTapGesture { controller.open(place: controller.earsPlace) }
@@ -95,13 +94,5 @@ private struct ExternalNotchView: View {
         }
         .help("Open Perch")
         .preferredColorScheme(.dark)
-    }
-
-    private var ears: EarsModel? {
-        switch controller.ears {
-        case .none: nil
-        case .focus(let text, let paused, let last, let progress): .focus(text: text, paused: paused, lastMinute: last, progress: progress)
-        case .music: .music(artwork: music.artwork, playing: music.nowPlaying?.isPlaying ?? false, levels: nil)
-        }
     }
 }
