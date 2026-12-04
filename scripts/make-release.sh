@@ -8,5 +8,5 @@ mkdir -p build/release
 ZIP="build/release/Perch-$VERSION.zip"
 rm -f "$ZIP"
 ditto -c -k --sequesterRsrc --keepParent build/Perch.app "$ZIP"
-shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
+(cd build/release && shasum -a 256 "Perch-$VERSION.zip" | tee "Perch-$VERSION.zip.sha256")   # name only, so `shasum -c` works where it's downloaded
 echo "Release: $ZIP"
