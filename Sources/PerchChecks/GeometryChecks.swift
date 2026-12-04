@@ -42,4 +42,8 @@ import PerchCore
         expectEqual(NotchGeometry.openFrame(notch: CGRect(x: 650, y: 468, width: 40, height: 32),
                                             size: CGSize(width: 640, height: 380), screenFrame: small).minX, 60)
     }
+    suite("glow frame") {
+        expectEqual(GlowGeometry.frame(notch: CGRect(x: 600, y: 1000, width: 200, height: 32), earWidth: 80),
+                    CGRect(x: 380, y: 910, width: 640, height: 122))
+    }
 }

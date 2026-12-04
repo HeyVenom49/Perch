@@ -74,8 +74,9 @@ import PerchUI
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
         lookStore = LookStore()
+        notch.setGlow(CoverGlowView().environment(notch).environment(music).environment(lookStore))
         audioLevels = AudioLevels()
-        externalNotches = ExternalNotches(controller: notch, music: music)
+        externalNotches = ExternalNotches(controller: notch, music: music, look: lookStore)
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                   reminders: reminders, spotlight: spotlight,
                                                   externalNotches: externalNotches,

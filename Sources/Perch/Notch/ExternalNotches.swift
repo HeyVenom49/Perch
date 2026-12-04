@@ -12,12 +12,14 @@ import PerchUI
 
     @ObservationIgnored private let controller: NotchController
     @ObservationIgnored private let music: MusicController
-    /// Each external panel with its bare notch rect (no ears).
-    @ObservationIgnored private var panels: [(panel: NSPanel, notch: CGRect)] = []
+    @ObservationIgnored private let look: LookStore
+    /// Each external panel with its bare notch rect (no ears) and the cover glow below it.
+    @ObservationIgnored private var panels: [(panel: NSPanel, notch: CGRect, glow: GlowPanel)] = []
 
-    init(controller: NotchController, music: MusicController) {
+    init(controller: NotchController, music: MusicController, look: LookStore) {
         self.controller = controller
         self.music = music
+        self.look = look
         enabled = UserDefaults.standard.object(forKey: "externalNotches.enabled") as? Bool ?? true
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -40,7 +42,9 @@ import PerchUI
     }
 
     private func rebuild() {
-        panels.forEach { $0.panel.orderOut(nil); $0.panel.close() }
+        panels.forEach { p in
+            for w in [p.panel, p.glow] as [NSWindow] { w.orderOut(nil); w.close() }
+        }
         panels.removeAll()
         guard enabled, let home = NotchController.homeScreen() else { return }
         for screen in NSScreen.screens where screen != home {
@@ -55,10 +59,15 @@ import PerchUI
             host.sizingOptions = []
             host.onPointerEntered = { controller.pointerEntered() }
             panel.contentView = host
-            panels.append((panel, rect))
+            let glow = GlowPanel()
+            glow.setFrame(GlowGeometry.frame(notch: rect, earWidth: NotchController.earWidth), display: false)
+            // External notches don't swell: the glow is as wide as the notch with its ears.
+            glow.setContent(CoverGlowView(notchWidth: rect.width + 2 * NotchController.earWidth)
+                .environment(controller).environment(music).environment(look))
+            panels.append((panel, rect, glow))
         }
         layout()
-        panels.forEach { $0.panel.orderFrontRegardless() }
+        panels.forEach { $0.panel.orderFrontRegardless(); $0.glow.orderBelow($0.panel) }
     }
 }
 

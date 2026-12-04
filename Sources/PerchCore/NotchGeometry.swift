@@ -24,3 +24,18 @@ public enum NotchGeometry {
         return CGRect(x: x, y: screenFrame.maxY - size.height, width: size.width, height: size.height)
     }
 }
+
+/// The closed-notch glow window: the notch widened past its ears on each side and hanging below it,
+/// so the blurred light has room to fade out before the window's edge.
+public enum GlowGeometry {
+    /// Room for the blur beyond the ears, each side.
+    public static let sideMargin: CGFloat = 140
+    /// How far the light hangs below the notch.
+    public static let depth: CGFloat = 90
+
+    public static func frame(notch: CGRect, earWidth: CGFloat) -> CGRect {
+        let side = earWidth + sideMargin
+        return CGRect(x: notch.minX - side, y: notch.minY - depth,
+                      width: notch.width + 2 * side, height: notch.height + depth)
+    }
+}

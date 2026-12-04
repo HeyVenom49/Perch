@@ -102,6 +102,8 @@ enum EarsContent: Equatable {
     static let earWidth: CGFloat = 80
 
     @ObservationIgnored let panel = NotchPanel()
+    /// The cover glow under the closed notch (its content is set by the app delegate).
+    @ObservationIgnored let glowPanel = GlowPanel()
     @ObservationIgnored private var screen: NSScreen?
     @ObservationIgnored private var notch: CGRect = .zero
     @ObservationIgnored private var monitors: [Any] = []
@@ -145,7 +147,19 @@ enum EarsContent: Equatable {
         }
         screen = Self.homeScreen()
         layoutClosed()
+        orderFront()
+    }
+
+    /// Fills the glow window under the closed notch.
+    func setGlow<Content: View>(_ content: Content) {
+        glowPanel.setContent(content)
+        orderFront()
+    }
+
+    /// Brings the notch to the front, with its glow directly below it.
+    private func orderFront() {
         panel.orderFrontRegardless()
+        glowPanel.orderBelow(panel)
     }
 
     // MARK: Open / close
@@ -200,7 +214,7 @@ enum EarsContent: Equatable {
             layoutOpen()
         }
         withAnimation(Self.spring) { isOpen = true }   // must precede makeKey: canBecomeKey checks isOpen
-        panel.orderFrontRegardless()
+        orderFront()
         if takeFocus {
             panel.makeKey()
             openCount += 1
@@ -360,6 +374,7 @@ enum EarsContent: Equatable {
         var frame = notch.insetBy(dx: -ear - (lean ? Self.leanWidth : 0), dy: 0)
         if lean { frame.origin.y -= Self.leanDepth; frame.size.height += Self.leanDepth }
         shapeOffsetX = 0
+        glowPanel.setFrame(GlowGeometry.frame(notch: notch, earWidth: Self.earWidth), display: false)
         closedLayoutGeneration += 1
         let generation = closedLayoutGeneration
         let grows = frame.width > panel.frame.width || frame.height > panel.frame.height
