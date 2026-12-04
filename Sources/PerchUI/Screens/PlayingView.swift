@@ -28,14 +28,19 @@ public struct PlayingView: View {
     let model: PlayingModel
     let actions: PlayingActions
     let scrubber: AnyView
-    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(), scrubber: AnyView = AnyView(EmptyView())) {
+    let levels: [Float]?
+    let palette: (primary: Color, secondary: Color)?
+    let reduceMotion: Bool
+    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(), scrubber: AnyView = AnyView(EmptyView()),
+                levels: [Float]? = nil, palette: (primary: Color, secondary: Color)? = nil, reduceMotion: Bool = false) {
         self.model = model; self.actions = actions; self.scrubber = scrubber
+        self.levels = levels; self.palette = palette; self.reduceMotion = reduceMotion
     }
 
     public var body: some View {
         if let np = model.nowPlaying {
             let tint = ArtTint.color(for: model.artwork)
-            ZStack(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 32) {
                     ArtworkView(image: model.artwork, size: 214, radius: 16)
                         // The cover's colour, as light falling from behind the artwork.
@@ -101,6 +106,10 @@ public struct PlayingView: View {
                     .frame(height: 230)
                 }
                 .padding(.top, 14)
+                Spacer(minLength: 0)
+                VisualiserBand(levels: levels, colors: palette.map { ($0.primary, $0.secondary) },
+                               playing: np.isPlaying, reduceMotion: reduceMotion)
+                    .padding(.bottom, 6)   // the panel already pads 22 below its content; this leaves 14 from the edge
             }
             .animation(.easeInOut(duration: 0.35), value: np.title + np.artist)
             .onAppear(perform: actions.refreshControls)

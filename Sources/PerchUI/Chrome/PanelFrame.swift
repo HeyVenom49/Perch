@@ -10,15 +10,17 @@ public struct PanelFrame<Content: View>: View {
     let height: CGFloat?
     let drawsBackground: Bool
     let showsNavigation: Bool
+    let wash: Color?
     let content: Content
 
     /// `height: nil` hugs the content (Home); full views pass their fixed height.
     /// `drawsBackground: false` when the host draws the (animated) black shape itself.
     public init(place: Place, date: String, height: CGFloat? = nil, notchGap: CGFloat = 200, drawsBackground: Bool = true,
-                showsNavigation: Bool = true, open: @escaping (Place) -> Void = { _ in },
+                showsNavigation: Bool = true, wash: Color? = nil, open: @escaping (Place) -> Void = { _ in },
                 settings: @escaping () -> Void = {}, @ViewBuilder content: () -> Content) {
         self.drawsBackground = drawsBackground
         self.showsNavigation = showsNavigation
+        self.wash = wash
         self.place = place; self.date = date; self.height = height; self.notchGap = notchGap; self.open = open; self.settings = settings
         self.content = content()
     }
@@ -55,6 +57,7 @@ public struct PanelFrame<Content: View>: View {
         }
         .frame(width: 720, height: height)
         .fixedSize(horizontal: false, vertical: height == nil)
+        .background { CoverWash(color: wash).clipShape(NotchPanelShape()).allowsHitTesting(false) }
         .background(drawsBackground ? Ink.panel : .clear, in: NotchPanelShape())
     }
 }

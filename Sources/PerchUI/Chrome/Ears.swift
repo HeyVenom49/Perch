@@ -4,7 +4,9 @@ import AppKit
 /// What shows beside the closed notch.
 public enum EarsModel {
     case focus(text: String, paused: Bool, lastMinute: Bool, progress: Double)
-    case music(artwork: NSImage?, playing: Bool)
+    case music(artwork: NSImage?, playing: Bool, levels: [Float]?)
+    case charging(percent: Int)
+    case meeting(title: String, minutes: Int, color: Color)
 }
 
 public struct EarsView: View {
@@ -20,8 +22,13 @@ public struct EarsView: View {
                 switch model {
                 case .focus(_, let paused, let last, let progress):
                     MiniDial(progress: progress, paused: paused, lastMinute: last)
-                case .music(let art, _):
+                case .music(let art, _, _):
                     ArtworkView(image: art, size: 20, radius: 5)
+                case .charging:
+                    Image(systemName: "bolt.fill").font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.30, green: 0.85, blue: 0.39))
+                case .meeting(_, _, let color):
+                    Circle().fill(color).frame(width: 8, height: 8)
                 }
             }
             .frame(width: earWidth - 12)
@@ -31,8 +38,14 @@ public struct EarsView: View {
                 case .focus(let text, let paused, let last, _):
                     Text(text).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
-                case .music(let art, let playing):
-                    LevelBars(active: playing && animate, tint: ArtTint.color(for: art) ?? Ink.primary)
+                case .music(let art, let playing, let levels):
+                    LevelBars(active: playing && animate, tint: ArtTint.color(for: art) ?? Ink.primary, levels: levels)
+                case .charging(let percent):
+                    Text("\(percent)%").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(Ink.primary)
+                case .meeting(_, let minutes, _):
+                    Text("\(minutes) min").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(Ink.secondary)
                 }
             }
             .frame(width: earWidth - 12)
@@ -46,14 +59,25 @@ public struct EarsView: View {
 public struct LevelBars: View {
     let active: Bool
     let tint: Color
-    public init(active: Bool, tint: Color = Ink.primary) { self.active = active; self.tint = tint }
+    let levels: [Float]?
+    public init(active: Bool, tint: Color = Ink.primary, levels: [Float]? = nil) {
+        self.active = active; self.tint = tint; self.levels = levels
+    }
+
+    /// Bar `i` reads the low, mid or high third of the spectrum.
+    private func level(_ i: Int, _ levels: [Float]) -> Double {
+        guard !levels.isEmpty else { return 0 }
+        let idx = min(levels.count - 1, Int((Double(2 * i + 1) / 6 * Double(levels.count)).rounded(.down)))
+        return Double(min(max(levels[idx], 0), 1))
+    }
     public var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 12, paused: !active)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2.5) {
                 ForEach(0..<3, id: \.self) { i in
                     Capsule().fill(tint)
-                        .frame(width: 3, height: active ? 5 + 9 * abs(sin(t * (2.6 + Double(i) * 0.9) + Double(i) * 1.7)) : [6, 10, 7][i])
+                        .frame(width: 3, height: !active ? [6, 10, 7][i]
+                               : (levels.map { 5 + 9 * level(i, $0) } ?? 5 + 9 * abs(sin(t * (2.6 + Double(i) * 0.9) + Double(i) * 1.7))))
                 }
             }
             .frame(height: 16)

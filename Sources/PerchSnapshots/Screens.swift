@@ -26,6 +26,12 @@ import UniformTypeIdentifiers
                          today: S.tasks, moreToday: 2, alert: nil)
     s.render("Home", "Home busy", note: "music, next meeting with Join, today's tasks", S.home(busy))
 
+    var washed = busy; washed.artwork = Samples.colourfulArt
+    s.render("Home", "Home wash", note: "colourful cover: a faint wash from the top-left corner",
+             Stage(height: 300) {
+                 PanelFrame(place: .home, date: S.date, wash: ArtPalette.palette(for: Samples.colourfulArt)?.primary) { HomeView(model: washed) }
+             })
+
     var empty = busy; empty.nowPlaying = nil; empty.artwork = nil
     empty.upNext = .noneToday(tomorrow: "Tomorrow 09:30, Standup"); empty.today = []; empty.moreToday = 0
     s.render("Home", "Home quiet", note: "nothing playing, no more meetings, nothing left", S.home(empty))
@@ -110,6 +116,24 @@ import UniformTypeIdentifiers
                                            isPlaying: true, progress: 0.55, elapsed: "2:22", remaining: "-1:41")
     s.render("Playing", "Playing colourful cover", full(.playing, PlayingView(model: colourful,
         scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)))))
+    let pal = ArtPalette.palette(for: Samples.colourfulArt)
+    let levelsFixed: [Float] = (0..<24).map { 0.2 + 0.8 * Float(abs(sin(Double($0) * 0.55 + 0.4))) }
+    s.render("Playing", "Playing visualiser", note: "band from fixed levels, cover colours",
+             Stage(height: 480) {
+                 PanelFrame(place: .playing, date: S.date, height: Place.playing.height, wash: pal?.primary) {
+                     PlayingView(model: colourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)),
+                                 levels: levelsFixed, palette: pal)
+                 }
+             })
+    var pausedColourful = colourful
+    pausedColourful.nowPlaying?.isPlaying = false
+    s.render("Playing", "Playing visualiser idle", note: "paused: flat, quiet bars",
+             Stage(height: 480) {
+                 PanelFrame(place: .playing, date: S.date, height: Place.playing.height, wash: pal?.primary) {
+                     PlayingView(model: pausedColourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)),
+                                 levels: levelsFixed, palette: pal)
+                 }
+             })
     s.render("Playing", "Focus ready", full(.focus, FocusView(model: playing)))
     var running = playing; running.focus = FocusModel(display: "18:42", isActive: true, isRunning: true, seconds: 1122, ends: "11:07")
     s.render("Playing", "Focus running", full(.focus, FocusView(model: running)))
@@ -150,8 +174,10 @@ import UniformTypeIdentifiers
     s.render("Insights", "Insights", full(.insights, InsightsView(model: insights)))
 }
 
-@MainActor func closedNotch(_ ears: EarsModel) -> some View {
+@MainActor func closedNotch(_ ears: EarsModel, glow: Color? = nil) -> some View {
     Stage(height: 110) {
+        // Light from the cover, behind the notch and spilling out below it.
+        NotchGlow(color: glow, width: 204 + 160, breathing: true).offset(y: 20).frame(maxHeight: .infinity, alignment: .top)
         EarsView(model: ears, animate: false)
             .frame(width: 204 + 160, height: 32)
             .background(Ink.panel, in: NotchPanelShape(top: 6, bottom: 10))
@@ -161,7 +187,14 @@ import UniformTypeIdentifiers
 @MainActor func renderChrome(into s: Snapshots) {
     s.render("Beside the notch", "Ears timer", closedNotch(.focus(text: "18:42", paused: false, lastMinute: false, progress: 0.75)))
     s.render("Beside the notch", "Ears timer last minute", closedNotch(.focus(text: "0:42", paused: false, lastMinute: true, progress: 0.03)))
-    s.render("Beside the notch", "Ears music", closedNotch(.music(artwork: Samples.art, playing: true)))
+    s.render("Beside the notch", "Ears music", closedNotch(.music(artwork: Samples.art, playing: true, levels: nil)))
+    let glow = ArtPalette.palette(for: Samples.colourfulArt)
+    s.render("Beside the notch", "Ears music glow", note: "soft light from the cover, below the notch",
+             closedNotch(.music(artwork: Samples.colourfulArt, playing: true, levels: [0.3, 0.9, 0.5]), glow: glow?.primary))
+    s.render("Beside the notch", "Ears music no art", note: "no cover: white bars, no glow",
+             closedNotch(.music(artwork: nil, playing: true, levels: nil)))
+    s.render("Beside the notch", "Ears charging", closedNotch(.charging(percent: 82)))
+    s.render("Beside the notch", "Ears meeting", closedNotch(.meeting(title: "Design sync", minutes: 5, color: Color(red: 0.35, green: 0.62, blue: 1))))
     s.render("Beside the notch", "Full-screen banner", Stage(height: 140) {
         BannerView(title: "Design sync", time: "In 2 min, 14:30", hasJoin: true).padding(.top, 44)
     })
