@@ -37,6 +37,7 @@ MainActor.assumeIsolated {
     runUIModelChecks()
     runSweepChecks()
     runBrowserChecks()
+    runAudioChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")
