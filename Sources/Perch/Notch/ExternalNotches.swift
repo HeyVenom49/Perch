@@ -4,27 +4,43 @@ import PerchCore
 import PerchUI
 
 /// Draws a virtual notch at the top centre of every display other than the home (built-in) one.
-/// Clicking it opens Perch on that display.
+/// It shows the same live display as the MacBook notch (timer, music) and opens Perch on that display.
 @MainActor @Observable final class ExternalNotches {
     var enabled: Bool {
         didSet { UserDefaults.standard.set(enabled, forKey: "externalNotches.enabled"); rebuild() }
     }
 
     @ObservationIgnored private let controller: NotchController
-    @ObservationIgnored private var panels: [NSPanel] = []
+    @ObservationIgnored private let music: MusicController
+    /// Each external panel with its bare notch rect (no ears).
+    @ObservationIgnored private var panels: [(panel: NSPanel, notch: CGRect)] = []
 
-    init(controller: NotchController) {
+    init(controller: NotchController, music: MusicController) {
         self.controller = controller
+        self.music = music
         enabled = UserDefaults.standard.object(forKey: "externalNotches.enabled") as? Bool ?? true
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild() }
         }
         rebuild()
+        followEars()
+    }
+
+    /// Ears appear/disappear on the MacBook → every external notch widens/narrows with them.
+    private func followEars() {
+        withObservationTracking { _ = controller.ears } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.layout(); self?.followEars() } }
+        }
+    }
+
+    private func layout() {
+        let ear = controller.ears == .none ? 0 : NotchController.earWidth
+        for p in panels { p.panel.setFrame(p.notch.insetBy(dx: -ear, dy: 0), display: true) }
     }
 
     private func rebuild() {
-        panels.forEach { $0.orderOut(nil); $0.close() }
+        panels.forEach { $0.panel.orderOut(nil); $0.panel.close() }
         panels.removeAll()
         guard enabled, let home = NotchController.homeScreen() else { return }
         for screen in NSScreen.screens where screen != home {
@@ -34,21 +50,44 @@ import PerchUI
             let panel = NotchPanel()
             let controller = controller
             let host = FirstMouseHostingView(rootView: AnyView(
-                NotchPanelShape(top: 6, bottom: 10)
-                    .fill(Color.black)
-                    .contentShape(NotchPanelShape(top: 6, bottom: 10))
-                    .onTapGesture { controller.open() }
-                    .dropDestination(for: URL.self) { _, _ in false } isTargeted: { over in
-                        if over { controller.openForDrop() }
-                    }
-                    .help("Open Perch")
+                ExternalNotchView().environment(controller).environment(music)
             ))
             host.sizingOptions = []
             host.onPointerEntered = { controller.pointerEntered() }
             panel.contentView = host
-            panel.setFrame(rect, display: true)
-            panel.orderFrontRegardless()
-            panels.append(panel)
+            panels.append((panel, rect))
+        }
+        layout()
+        panels.forEach { $0.panel.orderFrontRegardless() }
+    }
+}
+
+/// The external notch: black shape plus the shared live display.
+private struct ExternalNotchView: View {
+    @Environment(NotchController.self) private var controller
+    @Environment(MusicController.self) private var music
+
+    var body: some View {
+        ZStack {
+            NotchPanelShape(top: 6, bottom: 10).fill(Ink.panel)
+            if let model = ears {
+                EarsView(model: model, earWidth: NotchController.earWidth).transition(.opacity)
+            }
+        }
+        .contentShape(NotchPanelShape(top: 6, bottom: 10))
+        .onTapGesture { controller.open(place: controller.ears == .none ? .home : .playing) }
+        .dropDestination(for: URL.self) { _, _ in false } isTargeted: { over in
+            if over { controller.openForDrop() }
+        }
+        .help("Open Perch")
+        .preferredColorScheme(.dark)
+    }
+
+    private var ears: EarsModel? {
+        switch controller.ears {
+        case .none: nil
+        case .focus(let text, let paused, let last): .focus(text: text, paused: paused, lastMinute: last)
+        case .music: .music(artwork: music.artwork, playing: music.nowPlaying?.isPlaying ?? false)
         }
     }
 }

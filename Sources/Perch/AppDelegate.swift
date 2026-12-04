@@ -63,7 +63,7 @@ import PerchUI
         }
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
-        externalNotches = ExternalNotches(controller: notch)
+        externalNotches = ExternalNotches(controller: notch, music: music)
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                   reminders: reminders, spotlight: spotlight,
                                                   externalNotches: externalNotches,

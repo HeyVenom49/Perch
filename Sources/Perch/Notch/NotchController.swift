@@ -215,7 +215,8 @@ enum EarsContent: Equatable {
         guard let s = NSScreen.screens.first(where: { NSMouseInRect(p, $0.frame, false) }),
               !NSMouseInRect(panel.frame.origin, s.frame, false) else { return false }
         let menuBar = max(24, s.frame.maxY - s.visibleFrame.maxY)
-        return p.y >= s.frame.maxY - menuBar && abs(p.x - s.frame.midX) <= NotchGeometry.virtualNotchWidth / 2
+        let half = NotchGeometry.virtualNotchWidth / 2 + (ears == .none ? 0 : Self.earWidth)   // ears widen it
+        return p.y >= s.frame.maxY - menuBar && abs(p.x - s.frame.midX) <= half
     }
 
     /// While open by hover: close once the pointer has been outside for `leaveDelay`, unless you
