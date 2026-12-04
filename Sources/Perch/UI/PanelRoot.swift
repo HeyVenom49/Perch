@@ -76,7 +76,7 @@ struct PanelRoot: View {
     @ViewBuilder private var panel: some View {
         let place = controller.place
         // Times on screen (song position, "In 5 min", alert countdown) need a clock.
-        let tick: TimeInterval = (place == .home || place == .playing) ? 1 : (place == .upNext ? 30 : 60)
+        let tick: TimeInterval = (place == .home || place == .playing || place == .focus) ? 1 : (place == .upNext ? 30 : 60)
         TimelineView(.periodic(from: .now, by: tick)) { ctx in
             PanelFrame(place: place, date: Format.homeDate(ctx.date),
                        height: place == .home ? nil : Place.today.height, notchGap: controller.notchWidth + 8,
@@ -125,6 +125,7 @@ struct PanelRoot: View {
         case .today: todayScreen
         case .upNext: UpNextView(model: upNextModel(now: now), actions: upNextActions)
         case .playing: playingScreen(now: now)
+        case .focus: focusScreen(now: now)
         case .notes: notesScreen
         case .clips: clipsScreen
         case .shelf: shelfScreen
@@ -350,7 +351,22 @@ struct PanelRoot: View {
     // MARK: Playing
 
     private func playingScreen(now: Date) -> some View {
+        let (model, a) = playingParts(now: now)
+        return PlayingView(model: model, actions: a, scrubber: AnyView(Scrubber()))
+    }
+
+    private func focusScreen(now: Date) -> some View {
         @Bindable var focus = focus
+        let (model, a) = playingParts(now: now)
+        return FocusView(model: model, actions: a, volume: AnyView(
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(Ink.tertiary)
+                Slider(value: $focus.volume, in: 0...1).controlSize(.mini).tint(.white)
+            }))
+    }
+
+    private func playingParts(now: Date) -> (PlayingModel, PlayingActions) {
+        let focus = focus
         let model = PlayingModel(nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
                                  selectedMinutes: focus.selectedMinutes, stopwatch: focus.stopwatchMode,
                                  sound: focus.sound?.label, sounds: NoiseGenerator.Sound.allCases.map(\.label))
@@ -362,11 +378,7 @@ struct PanelRoot: View {
         a.pickMinutes = { focus.selectedMinutes = $0; focus.stopwatchMode = false }
         a.pickStopwatch = { focus.stopwatchMode = true }
         a.pickSound = { label in focus.sound = label.flatMap { NoiseGenerator.Sound(rawValue: $0.lowercased()) } }
-        return PlayingView(model: model, actions: a, scrubber: AnyView(Scrubber()), volume: AnyView(
-            HStack(spacing: 8) {
-                Text("Volume").ptype(.meta).foregroundStyle(Ink.tertiary).frame(width: 46, alignment: .leading)
-                Slider(value: $focus.volume, in: 0...1).controlSize(.mini).tint(.white).frame(width: 150)
-            }))
+        return (model, a)
     }
 
     // MARK: Notes
@@ -476,7 +488,7 @@ private struct Scrubber: View {
                 Slider(value: Binding(get: { dragging ?? np.position(at: ctx.date) ?? 0 }, set: { dragging = $0 }), in: 0...d) { editing in
                     if !editing, let s = dragging { music.seek(to: s); dragging = nil }
                 }
-                .controlSize(.mini).tint(.white)
+                .controlSize(.mini)   // tinted by the Music page with the cover's colour
             }
         }
     }

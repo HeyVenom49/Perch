@@ -34,13 +34,15 @@ import PerchCore
     suite("places") {
         expectEqual(Place.from(tab: "tasks"), .today)
         expectEqual(Place.from(tab: "calendar"), .upNext)
-        expectEqual(Place.from(tab: "focus"), .playing)
+        expectEqual(Place.from(tab: "focus"), .focus)
         expectEqual(Place.from(tab: "music"), .playing)
         expectEqual(Place.from(tab: "shelf"), .shelf)
         expect(Place.from(tab: "bogus") == nil, "unknown")
-        expectEqual(Place.allCases.map(\.shortcut), [1, 2, 3, 4, 5, 6, 7, 8])
+        expectEqual(Place.allCases.map(\.shortcut), [1, 2, 3, 4, 5, 6, 7, 8, 9])
         expectEqual(Place.home.height, 205); expectEqual(Place.notes.height, 380)
-        expectEqual(Place.playing.title, "Music & Focus")
+        expectEqual(Place.playing.title, "Music")
+        expectEqual(Place.focus.title, "Focus")
+        expectEqual(Place.insights.shortcut, 9, "⌘1…⌘9")
         expectEqual(FocusModel(display: "25:00", idleLabel: "25 min").idleLabel, "25 min")
     }
     suite("task and event rows") {

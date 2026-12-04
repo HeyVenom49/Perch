@@ -75,7 +75,7 @@ private struct ExternalNotchView: View {
             }
         }
         .contentShape(NotchPanelShape(top: 6, bottom: 10))
-        .onTapGesture { controller.open(place: controller.ears == .none ? .home : .playing) }
+        .onTapGesture { controller.open(place: controller.earsPlace) }
         .dropDestination(for: URL.self) { _, _ in false } isTargeted: { over in
             if over { controller.openForDrop() }
         }

@@ -31,8 +31,8 @@ public struct EarsView: View {
                 case .focus(let text, let paused, let last, _):
                     Text(text).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
-                case .music(_, let playing):
-                    LevelBars(active: playing && animate)
+                case .music(let art, let playing):
+                    LevelBars(active: playing && animate, tint: ArtTint.color(for: art) ?? Ink.primary)
                 }
             }
             .frame(width: earWidth - 12)
@@ -45,13 +45,14 @@ public struct EarsView: View {
 /// Three white bars that move while music plays.
 public struct LevelBars: View {
     let active: Bool
-    public init(active: Bool) { self.active = active }
+    let tint: Color
+    public init(active: Bool, tint: Color = Ink.primary) { self.active = active; self.tint = tint }
     public var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 12, paused: !active)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2.5) {
                 ForEach(0..<3, id: \.self) { i in
-                    Capsule().fill(Ink.primary)
+                    Capsule().fill(tint)
                         .frame(width: 3, height: active ? 5 + 9 * abs(sin(t * (2.6 + Double(i) * 0.9) + Double(i) * 1.7)) : [6, 10, 7][i])
                 }
             }

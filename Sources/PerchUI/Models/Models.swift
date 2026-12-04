@@ -4,15 +4,15 @@ import PerchCore
 
 /// Where you are in the panel.
 public enum Place: String, CaseIterable, Sendable {
-    case home, today, upNext, playing, notes, clips, shelf, insights
+    case home, today, upNext, playing, focus, notes, clips, shelf, insights
 
     public var title: String {
         switch self {
-        case .home: "Home"; case .today: "Today"; case .upNext: "Up next"; case .playing: "Music & Focus"
+        case .home: "Home"; case .today: "Today"; case .upNext: "Up next"; case .playing: "Music"; case .focus: "Focus"
         case .notes: "Notes"; case .clips: "Clips"; case .shelf: "Shelf"; case .insights: "Insights"
         }
     }
-    /// ⌘1…⌘8
+    /// ⌘1…⌘9
     public var shortcut: Int { Place.allCases.firstIndex(of: self)! + 1 }
     /// Full views use a fixed height; Home hugs its content (~205 pt, more with an alert).
     public var height: CGFloat { self == .home ? 205 : 380 }
@@ -25,7 +25,8 @@ public enum Place: String, CaseIterable, Sendable {
         switch t {
         case "tasks", "today": return .today
         case "calendar", "upnext", "up-next": return .upNext
-        case "focus", "music", "playing": return .playing
+        case "music", "playing": return .playing
+        case "focus", "timer": return .focus
         default: return Place(rawValue: t)
         }
     }

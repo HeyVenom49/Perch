@@ -31,7 +31,7 @@ struct NotchRootView: View {
         .contentShape(NotchPanelShape(top: 6, bottom: 10))
         .onTapGesture {
             guard !open else { return }
-            controller.open(place: controller.ears == .none ? .home : .playing)   // ears open Playing
+            controller.open(place: controller.earsPlace)
         }
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)

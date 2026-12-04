@@ -79,12 +79,14 @@ struct EmptyState: View {
     let symbol: String
     let title: String
     let text: String
+    var action: (title: String, run: () -> Void)? = nil
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: symbol).font(.system(size: 24, weight: .light)).foregroundStyle(Ink.tertiary)
             Text(title).ptype(.itemTitle).foregroundStyle(Ink.primary)
             Text(text).ptype(.meta).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: 360).fixedSize(horizontal: false, vertical: true)
+            if let action { PillButton(action.title, action: action.run).padding(.top, 6) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.bottom, 24)

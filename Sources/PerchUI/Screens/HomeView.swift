@@ -48,7 +48,8 @@ struct PlayingColumn: View {
     let actions: HomeActions
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(Place.playing.title) { actions.open(.playing) }
+            // One column, two pages: the title opens Focus while a session runs, Music otherwise.
+            SectionTitle("Music & Focus") { actions.open(model.focus.isActive || model.nowPlaying == nil ? .focus : .playing) }
             if model.focus.isActive {
                 FocusBlock(focus: model.focus, actions: actions)
                 if let np = model.nowPlaying {
@@ -63,8 +64,10 @@ struct PlayingColumn: View {
                     }
                 }
             } else if let np = model.nowPlaying {
+                let tint = ArtTint.color(for: model.artwork)
                 HStack(alignment: .top, spacing: 14) {
                     ArtworkView(image: model.artwork, size: 76)
+                        .shadow(color: (tint ?? .clear).opacity(0.45), radius: 14, y: 5)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(np.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(2)
                         Text(np.artist).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
@@ -72,7 +75,7 @@ struct PlayingColumn: View {
                         if let p = np.progress {
                             Capsule().fill(Ink.hairline).frame(height: 3)
                                 .overlay(alignment: .leading) {
-                                    GeometryReader { g in Capsule().fill(Ink.secondary).frame(width: g.size.width * p, height: 3) }
+                                    GeometryReader { g in Capsule().fill(tint ?? Ink.secondary).frame(width: g.size.width * p, height: 3) }
                                 }
                                 .frame(height: 3)
                         }
@@ -92,8 +95,17 @@ struct PlayingColumn: View {
             if !model.focus.isActive {
                 // Always one click from a focus session.
                 HStack(spacing: 8) {
-                    Image(systemName: "timer").font(.system(size: 12)).foregroundStyle(Ink.secondary)
-                    Text("Focus \(model.focus.idleLabel)").ptype(.meta).foregroundStyle(Ink.secondary)
+                    // The label opens the Focus page (the dial sets any length); Start begins right away.
+                    Button { actions.open(.focus) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "timer").font(.system(size: 12)).foregroundStyle(Ink.secondary)
+                            Text("Focus \(model.focus.idleLabel)").ptype(.meta).foregroundStyle(Ink.secondary)
+                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Ink.tertiary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open Focus")
                     Spacer(minLength: 4)
                     PillButton("Start", symbol: "play.fill", action: actions.startFocus)
                 }

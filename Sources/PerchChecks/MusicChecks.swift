@@ -36,3 +36,23 @@ import PerchCore
         expect(NowPlayingParser.parse(app: .spotify, userInfo: ["Player State": "Playing"], now: t0) == nil, "no name")
     }
 }
+
+@MainActor func runArtworkTintChecks() {
+    suite("artwork tint: dark covers are lifted so the colour shows on black") {
+        let t = ArtworkTint.tint(averageRed: 0.05, green: 0.07, blue: 0.20)
+        expect(t != nil, "a navy cover has a colour")
+        if let t {
+            expect(max(t.red, t.green, t.blue) >= 0.55, "bright enough on black")
+            expect(t.blue > t.red && t.blue > t.green, "still blue")
+        }
+    }
+    suite("artwork tint: grey covers have no colour (stay white)") {
+        expect(ArtworkTint.tint(averageRed: 0.30, green: 0.31, blue: 0.30) == nil, "grey")
+        expect(ArtworkTint.tint(averageRed: 0.02, green: 0.02, blue: 0.02) == nil, "black")
+    }
+    suite("artwork tint: very bright covers are calmed") {
+        let t = ArtworkTint.tint(averageRed: 1.0, green: 0.95, blue: 0.40)
+        expect(t != nil, "yellow has a colour")
+        if let t { expect(max(t.red, t.green, t.blue) <= 0.92, "not glaring") }
+    }
+}

@@ -151,6 +151,15 @@ enum EarsContent: Equatable {
     // MARK: Open / close
 
     /// ⌥N: opens; on a hover-opened panel, gives it the keyboard instead of closing it.
+    /// Where the ears lead: the timer to Focus, music to Music, nothing to Home.
+    var earsPlace: Place {
+        switch ears {
+        case .none: .home
+        case .focus: .focus
+        case .music: .playing
+        }
+    }
+
     func toggle() {
         if isOpen && panel.isKeyWindow { close() } else { open(place: isOpen ? place : .home) }
     }
@@ -252,7 +261,7 @@ enum EarsContent: Equatable {
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.isOpen, self.pointerIsOverNotchArea(), NSEvent.pressedMouseButtons == 0 else { return }
-                self.open(takeFocus: false, place: self.ears == .none ? .home : .playing)
+                self.open(takeFocus: false, place: self.earsPlace)
                 self.startHoverTracking()
             }
         }

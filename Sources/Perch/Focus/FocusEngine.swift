@@ -123,7 +123,7 @@ import PerchCore
         player.stop()
         NSSound(named: "Glass")?.play()
         updateEars()
-        controller.open(takeFocus: false, place: .playing)   // never steal typing from another app
+        controller.open(takeFocus: false, place: .focus)   // never steal typing from another app
     }
 
     private func syncSound() {

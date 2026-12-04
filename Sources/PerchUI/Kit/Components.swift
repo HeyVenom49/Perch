@@ -212,11 +212,12 @@ public struct PScroll<Content: View>: View {
 /// Thin progress line (also the snapshot stand-in for the app's scrubber slider).
 public struct ProgressLine: View {
     let progress: Double
-    public init(progress: Double) { self.progress = progress }
+    let tint: Color
+    public init(progress: Double, tint: Color = Ink.secondary) { self.progress = progress; self.tint = tint }
     public var body: some View {
         Capsule().fill(Ink.hairline).frame(height: 3)
             .overlay(alignment: .leading) {
-                GeometryReader { g in Capsule().fill(Ink.secondary).frame(width: g.size.width * max(0, min(1, progress)), height: 3) }
+                GeometryReader { g in Capsule().fill(tint).frame(width: g.size.width * max(0, min(1, progress)), height: 3) }
             }
             .frame(height: 3)
     }

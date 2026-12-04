@@ -57,6 +57,17 @@ enum Samples {
     static let thumbs = "/System/Library/Desktop Pictures/.thumbnails/"
     static let wallpaper = NSImage(contentsOfFile: "/System/Library/Desktop Pictures/Mac Blue.heic")
     static let art = NSImage(contentsOfFile: thumbs + "Catalina Sunset.heic")
+    /// A colourful made-up cover, to show the artwork tint.
+    static let colourfulArt: NSImage = {
+        let img = NSImage(size: NSSize(width: 400, height: 400))
+        img.lockFocus()
+        NSGradient(colors: [NSColor(red: 0.95, green: 0.35, blue: 0.45, alpha: 1), NSColor(red: 0.55, green: 0.15, blue: 0.55, alpha: 1)])!
+            .draw(in: NSRect(x: 0, y: 0, width: 400, height: 400), angle: -60)
+        NSColor(red: 1, green: 0.8, blue: 0.4, alpha: 0.9).setFill()
+        NSBezierPath(ovalIn: NSRect(x: 120, y: 140, width: 160, height: 160)).fill()
+        img.unlockFocus()
+        return img
+    }()
 }
 
 /// Desktop + menu bar + panel dropping out of the notch, for realistic context.

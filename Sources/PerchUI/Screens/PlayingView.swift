@@ -16,52 +16,103 @@ public struct PlayingActions {
     public init() {}
 }
 
-/// Music on the left, Focus on the right. The scrubber and volume slider are injected by the app.
+/// The Music page: big artwork, colour taken from the cover, and the controls. The scrubber is injected by the app.
 public struct PlayingView: View {
     let model: PlayingModel
     let actions: PlayingActions
     let scrubber: AnyView
-    let volume: AnyView
-    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(),
-                scrubber: AnyView = AnyView(EmptyView()), volume: AnyView = AnyView(EmptyView())) {
-        self.model = model; self.actions = actions; self.scrubber = scrubber; self.volume = volume
+    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(), scrubber: AnyView = AnyView(EmptyView())) {
+        self.model = model; self.actions = actions; self.scrubber = scrubber
     }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            music.frame(width: 206, alignment: .topLeading)
-            ColumnDivider().padding(.horizontal, 22)
-            focus.frame(maxWidth: .infinity, alignment: .topLeading)
-        }
-    }
-
-    // MARK: Music (compact, so Focus has room for its dial)
-
-    @ViewBuilder private var music: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Music").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 12)
-            if let np = model.nowPlaying {
-                ArtworkView(image: model.artwork, size: 112)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(np.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(1)
-                    Text(np.artist).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
+        if let np = model.nowPlaying {
+            let tint = ArtTint.color(for: model.artwork)
+            ZStack(alignment: .topLeading) {
+                HStack(alignment: .center, spacing: 32) {
+                    ArtworkView(image: model.artwork, size: 214, radius: 16)
+                        // The cover's colour, as light falling from behind the artwork.
+                        .shadow(color: (tint ?? .white).opacity(tint == nil ? 0.08 : 0.5), radius: 34, y: 14)
+                        .id(np.title + np.artist)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Label("Playing in \(np.source)", systemImage: Self.sourceSymbol(np.source))
+                            .ptype(.meta).foregroundStyle(Ink.tertiary).padding(.bottom, 10)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(np.title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.primary).lineLimit(2)
+                            Text(np.artist).font(.system(size: 15)).foregroundStyle(Ink.secondary).lineLimit(1)
+                            if !np.album.isEmpty { Text(np.album).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(1) }
+                        }
+                        .id(np.title + np.artist)
+                        .transition(.opacity)
+                        Spacer(minLength: 16)
+                        scrubber.tint(tint ?? .white)
+                        if let e = np.elapsed, let r = np.remaining {
+                            HStack { Text(e); Spacer(); Text(r) }.ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
+                                .padding(.top, 2)
+                        }
+                        HStack(spacing: 42) {
+                            MediaButton(symbol: "backward.fill", size: 20, action: actions.previous)
+                            PlayButton(playing: np.isPlaying, tint: tint ?? .white, action: actions.playPause)
+                            MediaButton(symbol: "forward.fill", size: 20, action: actions.next)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 12)
+                    }
+                    .frame(height: 214)
                 }
-                .padding(.top, 12)
-                scrubber.padding(.top, 8)
-                if let e = np.elapsed, let r = np.remaining {
-                    HStack { Text(e); Spacer(); Text(r) }.ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
-                }
-                HStack(spacing: 26) {
-                    MediaButton(symbol: "backward.fill", size: 15, action: actions.previous)
-                    MediaButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 22, action: actions.playPause)
-                    MediaButton(symbol: "forward.fill", size: 15, action: actions.next)
-                }
-                .padding(.top, 6)
-            } else {
-                Message(text: "Nothing playing in Music or Spotify.") { TextButton("Open Music", action: actions.openMusic) }
+                .padding(.top, 14)
             }
+            .animation(.easeInOut(duration: 0.35), value: np.title + np.artist)
+        } else {
+            EmptyState(symbol: "music.note", title: "Nothing playing",
+                       text: "Play something in Music, Spotify or Brave and it shows up here.",
+                       action: ("Open Music", actions.openMusic))
         }
     }
+
+    static func sourceSymbol(_ source: String) -> String {
+        switch source {
+        case "Spotify": "dot.radiowaves.right"
+        case "Brave": "globe"
+        default: "music.note"
+        }
+    }
+}
+
+/// The big play/pause: a filled circle in the cover's colour (white when the cover has none).
+struct PlayButton: View {
+    let playing: Bool
+    let tint: Color
+    let action: () -> Void
+    @ViewState private var pressed = false
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: playing ? "pause.fill" : "play.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.black)
+                .contentTransition(.symbolEffect(.replace))
+                .offset(x: playing ? 0 : 2)   // optical centre of the triangle
+                .frame(width: 56, height: 56)
+                .background(tint, in: .circle)
+                .shadow(color: tint.opacity(0.35), radius: 12, y: 4)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playing ? "Pause" : "Play")
+    }
+}
+
+/// The Focus page: the dial with its controls. The volume slider is injected by the app.
+public struct FocusView: View {
+    let model: PlayingModel
+    let actions: PlayingActions
+    let volume: AnyView
+    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(), volume: AnyView = AnyView(EmptyView())) {
+        self.model = model; self.actions = actions; self.volume = volume
+    }
+
+    public var body: some View { focus.frame(maxWidth: .infinity) }
 
     // MARK: Focus
 
@@ -73,8 +124,8 @@ public struct PlayingView: View {
                 Spacer()
                 Text(status).ptype(.meta).foregroundStyle(Ink.tertiary)
             }
-            HStack(alignment: .center, spacing: 24) {
-                BezelDial(focus: f, idleMinutes: model.selectedMinutes, idleStopwatch: model.stopwatch, size: 186,
+            HStack(alignment: .center, spacing: 40) {
+                BezelDial(focus: f, idleMinutes: model.selectedMinutes, idleStopwatch: model.stopwatch, size: 230,
                           setMinutes: { actions.pickMinutes($0) })
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 14) {
@@ -109,6 +160,7 @@ public struct PlayingView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity)   // the dial and its controls sit centred on the page
             .padding(.top, 12)
         }
     }
@@ -120,6 +172,7 @@ public struct PlayingView: View {
         return "Ready"
     }
 }
+
 
 /// "Rain ⌃⌄": the background sound, as a compact menu.
 struct SoundMenu: View {

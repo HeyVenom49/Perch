@@ -97,18 +97,25 @@ import UniformTypeIdentifiers
 
     let playing = PlayingModel(nowPlaying: S.song, artwork: Samples.art, focus: FocusModel(display: "25:00"), selectedMinutes: 25,
                                stopwatch: false, sound: "Rain")
-    s.render("Playing", "Playing", full(.playing, PlayingView(model: playing, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    s.render("Playing", "Playing", full(.playing, PlayingView(model: playing,
+        scrubber: AnyView(ProgressLine(progress: 0.32, tint: ArtTint.color(for: Samples.art) ?? .white)))))
+    var colourful = playing; colourful.artwork = Samples.colourfulArt
+    colourful.nowPlaying = NowPlayingModel(title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", source: "Spotify",
+                                           isPlaying: true, progress: 0.55, elapsed: "2:22", remaining: "-1:41")
+    s.render("Playing", "Playing colourful cover", full(.playing, PlayingView(model: colourful,
+        scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)))))
+    s.render("Playing", "Focus ready", full(.focus, FocusView(model: playing)))
     var running = playing; running.focus = FocusModel(display: "18:42", isActive: true, isRunning: true, seconds: 1122, ends: "11:07")
-    s.render("Playing", "Playing focusing", full(.playing, PlayingView(model: running, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    s.render("Playing", "Focus running", full(.focus, FocusView(model: running)))
     var paused = playing; paused.focus = FocusModel(display: "18:42", isActive: true, isPaused: true, seconds: 1122)
-    s.render("Playing", "Playing focus paused", full(.playing, PlayingView(model: paused, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    s.render("Playing", "Focus paused", full(.focus, FocusView(model: paused)))
     var last = playing; last.focus = FocusModel(display: "0:42", isActive: true, isRunning: true, lastMinute: true, seconds: 42, ends: "10:43")
-    s.render("Playing", "Playing focus last minute", full(.playing, PlayingView(model: last, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    s.render("Playing", "Focus last minute", full(.focus, FocusView(model: last)))
     var done = playing; done.focus = FocusModel(display: "Done", isActive: true, isFinished: true)
-    s.render("Playing", "Playing focus done", full(.playing, PlayingView(model: done, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    s.render("Playing", "Focus done", full(.focus, FocusView(model: done)))
     var watch = playing; watch.stopwatch = true
     watch.focus = FocusModel(display: "12:05", isActive: true, isRunning: true, isStopwatch: true, seconds: 725)
-    s.render("Playing", "Playing stopwatch", full(.playing, PlayingView(model: watch, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    s.render("Playing", "Focus stopwatch", full(.focus, FocusView(model: watch)))
     var nothing = playing; nothing.nowPlaying = nil; nothing.artwork = nil
     s.render("Playing", "Playing nothing", full(.playing, PlayingView(model: nothing)))
 
