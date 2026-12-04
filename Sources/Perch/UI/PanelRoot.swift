@@ -18,6 +18,8 @@ struct PanelRoot: View {
     @Environment(RemindersSync.self) private var reminders
     @ViewState private var notesDay: DayKey?
     @ViewState private var welcomeStep = 0
+    @ViewState private var homeBodyHeight: CGFloat = 0
+    @ViewState private var stripsHeight: CGFloat = 0
     @ViewState private var welcomeChoices: [String: Bool] = [:]
     @ViewState private var toast: String?
 
@@ -79,17 +81,27 @@ struct PanelRoot: View {
             PanelFrame(place: place, date: Format.homeDate(ctx.date),
                        height: place == .home ? nil : Place.today.height, notchGap: controller.notchWidth + 8,
                        drawsBackground: false, open: { controller.navigate(to: $0) }, settings: { controller.openSettings() }) {
+                let alert = alertModel(now: ctx.date)
+                let hasStrips = store.lastError != nil || alert != nil
                 VStack(alignment: .leading, spacing: 12) {
-                    if let error = store.lastError { NoticeStrip(text: error, dismiss: store.dismissError) }
-                    // Alerts show above whatever you're looking at; they never pull you away from typing.
-                    if let alert = alertModel(now: ctx.date) { AlertStrip(alert: alert, actions: homeActions) }
-                    screen(place, now: ctx.date)
-                        .id(place)
-                        .transition(Feel.crossFade)
+                    if hasStrips {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let error = store.lastError { NoticeStrip(text: error, dismiss: store.dismissError) }
+                            // Alerts show above whatever you're looking at; they never pull you away from typing.
+                            if let alert { AlertStrip(alert: alert, actions: homeActions) }
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stripsHeight = $0 }
+                    }
+                    // Pages overlap while one fades into the next (never stacked).
+                    ZStack(alignment: .topLeading) {
+                        screen(place, now: ctx.date)
+                            .id(place)
+                            .transition(Feel.crossFade)
+                    }
                 }
-                // Home hugs its content: report the measured height (the panel adds the band and padding).
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                    if controller.place == .home { controller.homeHeight = h + 66 }
+                // Home hugs its content: Home's own height plus any strips (a page fading out never counts).
+                .onChange(of: homeBodyHeight + (hasStrips ? stripsHeight + 12 : 0), initial: true) { _, h in
+                    if homeBodyHeight > 0 { controller.setHomeHeight(h + 66) }
                 }
             }
         }
@@ -107,7 +119,9 @@ struct PanelRoot: View {
 
     @ViewBuilder private func screen(_ place: Place, now: Date) -> some View {
         switch place {
-        case .home: HomeView(model: homeModel(now: now), actions: homeActions)
+        case .home:
+            HomeView(model: homeModel(now: now), actions: homeActions)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { homeBodyHeight = $0 }
         case .today: todayScreen
         case .upNext: UpNextView(model: upNextModel(now: now), actions: upNextActions)
         case .playing: playingScreen(now: now)

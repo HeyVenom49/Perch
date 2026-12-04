@@ -14,8 +14,12 @@ struct NotchRootView: View {
         ZStack(alignment: .top) {
             NotchPanelShape(top: open ? 12 : 6, bottom: open ? 32 : 10)
                 .fill(Ink.panel)
-            if open {
+            if open || controller.closing {
+                // Closing: the content shrinks and fades with the shape, mirroring how it arrived.
                 PanelRoot()
+                    .opacity(open ? 1 : 0)
+                    .scaleEffect(open ? 1 : 0.94, anchor: .top)
+                    .animation(open ? nil : Feel.closeContent, value: open)
                     .transition(Feel.panelContent)
             } else if let ears = earsModel {
                 EarsView(model: ears, earWidth: NotchController.earWidth)

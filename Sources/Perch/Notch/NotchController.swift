@@ -20,8 +20,37 @@ enum EarsContent: Equatable {
     /// Where you are in the open panel.
     private(set) var place: Place = .home
     /// Home hugs its content; RootView reports the measured height.
-    var homeHeight: CGFloat = Place.home.height {
-        didSet { if isOpen, place == .home, abs(homeHeight - oldValue) > 0.5 { layoutOpen() } }
+    private(set) var homeHeight: CGFloat = Place.home.height
+
+    /// Home measured a new height (content or an alert changed): spring to it like every other resize.
+    func setHomeHeight(_ h: CGFloat) {
+        guard abs(h - homeHeight) > 0.5 else { return }
+        let growing = h > homeHeight
+        withAnimation(Feel.open) { homeHeight = h }
+        if isOpen, place == .home, !showingWelcome { resizeWindow(growing: growing) }
+    }
+
+    /// While open, the window stays at its full height and only the shape animates inside it (resizing a window
+    /// mid-animation makes macOS draw the content in the wrong place for a few frames). It grows only if Home
+    /// ever needs more room than the tallest place.
+    private func resizeWindow(growing: Bool) {
+        if growing, openWindowHeight > panel.frame.height { layoutOpen() }
+        updateClickThrough()
+    }
+
+    private var openWindowHeight: CGFloat { max(Place.today.height, homeHeight, openSize.height) }
+
+    /// The black shape's rectangle on screen while open.
+    private var shapeFrame: NSRect {
+        let f = panel.frame
+        let w = openSize.width, h = openSize.height
+        return NSRect(x: f.midX + shapeOffsetX - w / 2, y: f.maxY - h, width: w, height: h)
+    }
+
+    /// The empty part of the open window lets clicks through to whatever is underneath.
+    private func updateClickThrough() {
+        let through = isOpen && !NSMouseInRect(NSEvent.mouseLocation, shapeFrame, false)
+        if panel.ignoresMouseEvents != through { panel.ignoresMouseEvents = through }
     }
     /// Something in the panel wants Esc for itself (renaming a task).
     @ObservationIgnored var escCapture = 0
@@ -50,6 +79,8 @@ enum EarsContent: Equatable {
     static var spring: Animation { Feel.open }
     /// The pointer is resting on the closed notch: it swells a little before opening.
     private(set) var leaning = false
+    /// The panel is animating closed: its content stays on screen (fading with the shape) until the close finishes.
+    private(set) var closing = false
     @ObservationIgnored private var closedLayoutGeneration = 0
     /// Size of the closed black shape (notch plus ears).
     private(set) var closedSize = CGSize(width: 200, height: 32)
@@ -133,12 +164,7 @@ enum EarsContent: Equatable {
         let growing = (p == .home ? homeHeight : Place.today.height) > openSize.height
         withAnimation(Self.spring) { place = p }
         guard isOpen else { return }
-        if growing { layoutOpen() } else {
-            // Shrink the window after the shape has animated down, so nothing is cut off mid-spring.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                MainActor.assumeIsolated { if let self, self.isOpen, self.place == p { self.layoutOpen() } }
-            }
-        }
+        resizeWindow(growing: growing)
     }
 
     /// Files are being dragged over the notch: open on the Shelf so they can be dropped.
@@ -155,6 +181,7 @@ enum EarsContent: Equatable {
     /// typing in another app is never hijacked). A click or ⌥N gives it focus.
     func open(takeFocus: Bool = true, place target: Place = .home) {
         let wasOpen = isOpen
+        closing = false
         if wasOpen { navigate(to: target) } else { place = target }
         closeWork?.cancel()
         hoverWork?.cancel()
@@ -178,6 +205,8 @@ enum EarsContent: Equatable {
             }
         }
         installMonitors()
+        panel.acceptsMouseMovedEvents = true
+        updateClickThrough()
     }
 
     func close() {
@@ -190,11 +219,14 @@ enum EarsContent: Equatable {
             startSuppressionWatch()
         }
         removeMonitors()
+        closing = true
         withAnimation(Feel.close) { isOpen = false }
+        panel.ignoresMouseEvents = false
         panel.resignKey()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.isOpen else { return }
+                self.closing = false
                 self.screen = Self.homeScreen()
                 self.layoutClosed()
             }
@@ -274,7 +306,7 @@ enum EarsContent: Equatable {
         guard isOpen, openedByHover else { stopHoverTracking(); return }
         if panel.isKeyWindow { stopHoverTracking(); return }   // you clicked in: it stays like a normal open
         if panel.firstResponder is NSText { releaseTextInput() }  // no text input until you click in
-        let inside = NSMouseInRect(NSEvent.mouseLocation, panel.frame.insetBy(dx: -6, dy: -6), false)
+        let inside = NSMouseInRect(NSEvent.mouseLocation, shapeFrame.insetBy(dx: -6, dy: -6), false)
         if inside || menuOpen || NSEvent.pressedMouseButtons != 0 { outsideSince = nil; return }
         if outsideSince == nil { outsideSince = Date(); return }
         if Date().timeIntervalSince(outsideSince!) >= Self.leaveDelay { close() }
@@ -343,7 +375,7 @@ enum EarsContent: Equatable {
         notch = computeNotch(on: screen)
         let ear = ears == .none ? 0 : Self.earWidth
         closedSize = CGSize(width: notch.width + 2 * ear, height: notch.height)
-        let size = CGSize(width: max(openSize.width, closedSize.width), height: openSize.height)
+        let size = CGSize(width: max(openSize.width, closedSize.width), height: openWindowHeight)
         let frame = NotchGeometry.openFrame(notch: notch, size: size, screenFrame: screen.frame)
         shapeOffsetX = notch.midX - frame.midX
         panel.setFrame(frame, display: true)
@@ -370,6 +402,14 @@ enum EarsContent: Equatable {
 
     private func installMonitors() {
         removeMonitors()
+        // Pointer moves decide whether the empty part of the window takes clicks (see updateClickThrough).
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateClickThrough() }
+        }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.updateClickThrough() }
+            return event
+        }) { monitors.append(m) }
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }) { monitors.append(m) }

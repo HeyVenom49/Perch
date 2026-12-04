@@ -10,16 +10,20 @@ import SwiftUI
     /// Tucking back into the notch: quicker, no bounce.
     static var close: Animation { reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 1) }
     /// The closed notch reacting to the pointer, and ears sliding out.
-    static var lean: Animation { reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.28, dampingFraction: 0.7) }
+    static var lean: Animation { reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.82) }
 
     /// Panel content: follows the shape a beat later, settling down into place; leaves quickly.
     static var panelContent: AnyTransition {
         if reduceMotion { return .opacity }
+        // Opening and closing mirror each other: the content grows and shrinks with the shape, toward the notch.
         return .asymmetric(
-            insertion: .opacity.combined(with: .offset(y: -6)).combined(with: .scale(scale: 0.985, anchor: .top))
-                .animation(.spring(response: 0.34, dampingFraction: 0.86).delay(0.06)),
-            removal: .opacity.animation(.easeOut(duration: 0.1)))
+            insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
+                .animation(.spring(response: 0.38, dampingFraction: 0.86).delay(0.05)),
+            removal: .identity)   // closing is animated in NotchRootView (the content stays until the close ends)
     }
+
+    /// The panel's content on the way out: quicker than the shape, so it's gone before the shape is small.
+    static var closeContent: Animation { .easeOut(duration: reduceMotion ? 0.1 : 0.16) }
 
     /// Switching places inside the open panel.
     static var crossFade: AnyTransition { .opacity.animation(.easeInOut(duration: reduceMotion ? 0.1 : 0.18)) }
