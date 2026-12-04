@@ -89,3 +89,50 @@ import PerchCore
         expectEqual(s.repeatMode, .all); expectEqual(s.favorite, nil); expectEqual(s.volume, 1.0)
     }
 }
+
+@MainActor func runCoverPaletteChecks() {
+    typealias RGB = ArtworkTint.RGB
+    func hueOf(_ c: RGB) -> Double {
+        let mx = max(c.red, c.green, c.blue), mn = min(c.red, c.green, c.blue)
+        guard mx > mn else { return 0 }
+        var h: Double
+        if mx == c.red { h = (c.green - c.blue) / (mx - mn) } else if mx == c.green { h = 2 + (c.blue - c.red) / (mx - mn) } else { h = 4 + (c.red - c.green) / (mx - mn) }
+        h = (h / 6).truncatingRemainder(dividingBy: 1); if h < 0 { h += 1 }
+        return h
+    }
+    func hueGap(_ a: RGB, _ b: RGB) -> Double { let d = abs(hueOf(a) - hueOf(b)); return min(d, 1 - d) }
+    let pink = RGB(red: 0.88, green: 0.34, blue: 0.50), purple = RGB(red: 0.55, green: 0.25, blue: 0.69)
+    let blue = RGB(red: 0.15, green: 0.30, blue: 0.80), orange = RGB(red: 0.95, green: 0.50, blue: 0.10)
+    let black = RGB(red: 0, green: 0, blue: 0)
+
+    suite("cover palette: two-tone cover yields two distinct colours") {
+        let p = CoverPalette.make(pixels: Array(repeating: pink, count: 128) + Array(repeating: purple, count: 128))
+        expect(p != nil, "has a palette")
+        if let p {
+            expect(hueGap(p.primary, p.secondary) > 0.08, "hues differ")
+            expect(max(p.primary.red, p.primary.green, p.primary.blue) >= 0.7, "primary legible")
+            expect(max(p.secondary.red, p.secondary.green, p.secondary.blue) >= 0.7, "secondary legible")
+        }
+    }
+    suite("cover palette: grey cover has none") {
+        expect(CoverPalette.make(pixels: Array(repeating: RGB(red: 0.5, green: 0.5, blue: 0.5), count: 256)) == nil, "grey")
+    }
+    suite("cover palette: single colour falls back to a shade of itself") {
+        let p = CoverPalette.make(pixels: Array(repeating: blue, count: 256))
+        expect(p != nil, "has a palette")
+        if let p {
+            expect(hueGap(p.primary, p.secondary) <= 0.03, "same hue")
+            let vp = max(p.primary.red, p.primary.green, p.primary.blue), vs = max(p.secondary.red, p.secondary.green, p.secondary.blue)
+            expect(abs(vp - vs) >= 0.1, "value differs by at least 0.1")
+            expect(vp >= 0.7 && vs >= 0.7, "legible")
+        }
+    }
+    suite("cover palette: small colour patch on black still wins") {
+        let p = CoverPalette.make(pixels: Array(repeating: black, count: 240) + Array(repeating: orange, count: 16))
+        expect(p != nil, "has a palette")
+        if let p {
+            expect(hueGap(p.primary, orange) <= 0.03, "primary is orange")
+            expect(max(p.secondary.red, p.secondary.green, p.secondary.blue) >= 0.7, "secondary legible")
+        }
+    }
+}
