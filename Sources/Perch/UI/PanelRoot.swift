@@ -171,10 +171,13 @@ struct PanelRoot: View {
         let isStopwatch = focus.timer?.mode == .stopwatch
         let display = focus.isActive ? (focus.isFinished ? "Done" : FocusEngine.format(focus.displaySeconds))
                                      : (focus.stopwatchMode ? "00:00" : FocusEngine.format(TimeInterval(focus.selectedMinutes * 60)))
+        let ends: String? = (focus.isRunning && !isStopwatch)
+            ? Date().addingTimeInterval(focus.displaySeconds).formatted(date: .omitted, time: .shortened) : nil
         return FocusModel(display: display, isActive: focus.isActive, isRunning: focus.isRunning, isPaused: focus.isPaused,
                           isFinished: focus.isFinished, isStopwatch: isStopwatch,
                           lastMinute: focus.isRunning && !isStopwatch && focus.displaySeconds < 60,
-                          idleLabel: focus.stopwatchMode ? "stopwatch" : "\(focus.selectedMinutes) min")
+                          idleLabel: focus.stopwatchMode ? "stopwatch" : "\(focus.selectedMinutes) min",
+                          seconds: focus.displaySeconds, ends: ends)
     }
 
     // MARK: Home
@@ -355,7 +358,7 @@ struct PanelRoot: View {
         a.playPause = music.playPause; a.next = music.next; a.previous = music.previous
         a.openMusic = homeActions.openMusic
         a.startFocus = { focus.start(focus.stopwatchMode ? .stopwatch() : .countdown(minutes: focus.selectedMinutes)) }
-        a.pauseFocus = focus.pause; a.resumeFocus = focus.resume; a.addFive = focus.addFive; a.stopFocus = focus.stop
+        a.pauseFocus = focus.pause; a.resumeFocus = focus.resume; a.addMinutes = focus.addMinutes; a.stopFocus = focus.stop
         a.pickMinutes = { focus.selectedMinutes = $0; focus.stopwatchMode = false }
         a.pickStopwatch = { focus.stopwatchMode = true }
         a.pickSound = { label in focus.sound = label.flatMap { NoiseGenerator.Sound(rawValue: $0.lowercased()) } }

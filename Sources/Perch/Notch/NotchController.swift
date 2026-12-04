@@ -5,7 +5,7 @@ import PerchUI
 
 enum EarsContent: Equatable {
     case none
-    case focus(text: String, paused: Bool, lastMinute: Bool)
+    case focus(text: String, paused: Bool, lastMinute: Bool, progress: Double)
     case music
 }
 

@@ -8,7 +8,7 @@ public struct PlayingActions {
     public var startFocus: () -> Void = {}
     public var pauseFocus: () -> Void = {}
     public var resumeFocus: () -> Void = {}
-    public var addFive: () -> Void = {}
+    public var addMinutes: (Int) -> Void = { _ in }
     public var stopFocus: () -> Void = {}
     public var pickMinutes: (Int) -> Void = { _ in }
     public var pickStopwatch: () -> Void = {}
@@ -29,76 +29,87 @@ public struct PlayingView: View {
 
     public var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Music").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 12)
-                if let np = model.nowPlaying {
-                    HStack(alignment: .top, spacing: 18) {
-                        ArtworkView(image: model.artwork, size: 150)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(np.title).ptype(.heading).foregroundStyle(Ink.primary).lineLimit(2)
-                            Text(np.artist).ptype(.body).foregroundStyle(Ink.secondary).lineLimit(1)
-                            if !np.album.isEmpty { Text(np.album).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(1) }
-                            Spacer(minLength: 10)
-                            scrubber
-                            if let e = np.elapsed, let r = np.remaining {
-                                HStack { Text(e); Spacer(); Text(r) }.ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
-                            }
-                            HStack(spacing: 26) {
-                                MediaButton(symbol: "backward.fill", size: 15, action: actions.previous)
-                                MediaButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 22, action: actions.playPause)
-                                MediaButton(symbol: "forward.fill", size: 15, action: actions.next)
-                            }
-                            .padding(.top, 8)
+            music.frame(width: 206, alignment: .topLeading)
+            ColumnDivider().padding(.horizontal, 22)
+            focus.frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+
+    // MARK: Music (compact, so Focus has room for its dial)
+
+    @ViewBuilder private var music: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Music").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 12)
+            if let np = model.nowPlaying {
+                ArtworkView(image: model.artwork, size: 112)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(np.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(1)
+                    Text(np.artist).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
+                }
+                .padding(.top, 12)
+                scrubber.padding(.top, 8)
+                if let e = np.elapsed, let r = np.remaining {
+                    HStack { Text(e); Spacer(); Text(r) }.ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
+                }
+                HStack(spacing: 26) {
+                    MediaButton(symbol: "backward.fill", size: 15, action: actions.previous)
+                    MediaButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 22, action: actions.playPause)
+                    MediaButton(symbol: "forward.fill", size: 15, action: actions.next)
+                }
+                .padding(.top, 6)
+            } else {
+                Message(text: "Nothing playing in Music or Spotify.") { TextButton("Open Music", action: actions.openMusic) }
+            }
+        }
+    }
+
+    // MARK: Focus
+
+    private var focus: some View {
+        let f = model.focus
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Focus").ptype(.heading).foregroundStyle(Ink.primary)
+                Spacer()
+                Text(status).ptype(.meta).foregroundStyle(Ink.tertiary)
+            }
+            HStack(alignment: .center, spacing: 24) {
+                BezelDial(focus: f, idleMinutes: model.selectedMinutes, idleStopwatch: model.stopwatch, size: 186,
+                          setMinutes: { actions.pickMinutes($0) })
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 14) {
+                        if !f.isActive {
+                            RoundButton("Start", prominent: true, size: 64, action: actions.startFocus)
+                        } else if f.isFinished {
+                            RoundButton("Done", prominent: true, action: actions.stopFocus)
+                        } else {
+                            RoundButton("Stop", action: actions.stopFocus)
+                            RoundButton(f.isPaused ? "Resume" : "Pause", prominent: true,
+                                        action: f.isPaused ? actions.resumeFocus : actions.pauseFocus)
                         }
-                        .frame(height: 150)
                     }
-                } else {
-                    Message(text: "Nothing playing in Music or Spotify.") { TextButton("Open Music", action: actions.openMusic) }
+                    if !f.isActive {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                ForEach(model.presets, id: \.self) { m in
+                                    Chip("\(m)", on: !model.stopwatch && model.selectedMinutes == m) { actions.pickMinutes(m) }
+                                }
+                            }
+                            Chip("Stopwatch", on: model.stopwatch, action: actions.pickStopwatch)
+                        }
+                    } else if !f.isStopwatch {
+                        HStack(spacing: 6) {
+                            Chip("+5 min") { actions.addMinutes(5) }
+                            if !f.isFinished { Chip("+15 min") { actions.addMinutes(15) } }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        SoundMenu(sounds: model.sounds, sound: model.sound, pick: actions.pickSound)
+                        if model.sound != nil { volume.frame(width: 150) }
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-
-            ColumnDivider()
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Focus").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 8)
-                Text(model.focus.display).ptype(.timer(48))
-                    .foregroundStyle(model.focus.lastMinute ? Ink.live : (model.focus.isPaused ? Ink.secondary : Ink.primary))
-                Text(status).ptype(.meta).foregroundStyle(Ink.tertiary).padding(.bottom, 10)
-                HStack(spacing: 8) {
-                    if !model.focus.isActive {
-                        PillButton("Start", symbol: "play.fill", style: .prominent, action: actions.startFocus)
-                    } else if model.focus.isFinished {
-                        PillButton("+5 min", action: actions.addFive)
-                        PillButton("Done", style: .prominent, action: actions.stopFocus)
-                    } else {
-                        PillButton(model.focus.isPaused ? "Resume" : "Pause", symbol: model.focus.isPaused ? "play.fill" : "pause.fill",
-                                   style: .prominent, action: model.focus.isPaused ? actions.resumeFocus : actions.pauseFocus)
-                        if !model.focus.isStopwatch { PillButton("+5 min", action: actions.addFive) }
-                        PillButton("Stop", action: actions.stopFocus)
-                    }
-                }
-                .padding(.bottom, 16)
-                if !model.focus.isActive {
-                    // A custom length shows as its own choice; − / + step it by 5 minutes (1–180).
-                    let custom = model.presets.contains(model.selectedMinutes) ? [] : ["\(model.selectedMinutes)"]
-                    ChoiceRow(label: "Length", options: model.presets.map { "\($0)" } + custom + ["Stopwatch"],
-                              selected: model.stopwatch ? "Stopwatch" : "\(model.selectedMinutes)") { o in
-                        if o == "Stopwatch" { actions.pickStopwatch() } else if let m = Int(o) { actions.pickMinutes(m) }
-                    }
-                    HStack(spacing: 12) {
-                        Text("").frame(width: 46)
-                        TextButton("−5 min") { actions.pickMinutes(max(1, model.selectedMinutes - 5)) }
-                        TextButton("+5 min") { actions.pickMinutes(min(180, model.selectedMinutes + 5)) }
-                    }
-                    .frame(height: 20)
-                }
-                ChoiceRow(label: "Sound", options: ["Off"] + model.sounds, selected: model.sound ?? "Off") { o in
-                    actions.pickSound(o == "Off" ? nil : o)
-                }
-                volume.padding(.top, 6)
-            }
-            .frame(width: 262, alignment: .topLeading)
+            .padding(.top, 12)
         }
     }
 
@@ -106,29 +117,49 @@ public struct PlayingView: View {
         if model.focus.isFinished { return "Session complete" }
         if model.focus.isPaused { return "Paused" }
         if model.focus.isRunning { return model.focus.isStopwatch ? "Counting up" : "Focusing" }
-        return model.stopwatch ? "Stopwatch" : "\(model.selectedMinutes) minute session"
+        return "Ready"
     }
 }
 
-/// "Length  15 25 45 60 Stopwatch" — words as choices, selected in white.
-struct ChoiceRow: View {
-    let label: String
-    let options: [String]
-    let selected: String
-    let pick: (String) -> Void
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).ptype(.meta).foregroundStyle(Ink.tertiary).frame(width: 46, alignment: .leading)
-            ForEach(options, id: \.self) { o in
-                Button { pick(o) } label: {
-                    Text(o).ptype(.meta).monospacedDigit()
-                        .fontWeight(o == selected ? .semibold : .regular)
-                        .foregroundStyle(o == selected ? Ink.primary : Ink.secondary)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
+/// "Rain ⌃⌄": the background sound, as a compact menu.
+struct SoundMenu: View {
+    let sounds: [String]
+    let sound: String?
+    let pick: (String?) -> Void
+    @Environment(\.perchSnapshotMode) private var snapshot
+
+    static func symbol(_ s: String?) -> String {
+        switch s {
+        case "Brown": "waveform"
+        case "Pink": "waveform.path"
+        case "Rain": "cloud.rain.fill"
+        case "Ocean": "water.waves"
+        default: "speaker.slash.fill"
         }
-        .frame(height: 24)
+    }
+
+    private var label: some View {
+        HStack(spacing: 7) {
+            Image(systemName: Self.symbol(sound)).font(.system(size: 12)).foregroundStyle(Ink.secondary).frame(width: 16)
+            Text(sound ?? "No sound").ptype(.meta).foregroundStyle(Ink.secondary)
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.tertiary)
+        }
+        .contentShape(.rect)
+    }
+
+    var body: some View {
+        if snapshot {
+            label
+        } else {
+            Menu {
+                Button { pick(nil) } label: { Label("No sound", systemImage: Self.symbol(nil)) }
+                Divider()
+                ForEach(sounds, id: \.self) { s in
+                    Button { pick(s) } label: { Label(s, systemImage: Self.symbol(s)) }
+                }
+            } label: { label }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("Background sound: \(sound ?? "none")")
+        }
     }
 }

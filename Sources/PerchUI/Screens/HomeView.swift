@@ -120,16 +120,15 @@ struct FocusBlock: View {
     let focus: FocusModel
     let actions: HomeActions
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(focus.display).ptype(.timer(34))
-                .foregroundStyle(focus.lastMinute ? Ink.live : (focus.isPaused ? Ink.secondary : Ink.primary))
+        HStack(spacing: 16) {
+            BezelDial(focus: focus, idleMinutes: 25, idleStopwatch: false, size: 96)
             HStack(spacing: 8) {
                 if focus.isFinished {
-                    PillButton("Done", style: .prominent, action: actions.stopFocus)
+                    RoundButton("Done", prominent: true, size: 44, action: actions.stopFocus)
                 } else {
-                    PillButton(focus.isPaused ? "Resume" : "Pause", symbol: focus.isPaused ? "play.fill" : "pause.fill",
-                               action: focus.isPaused ? actions.resumeFocus : actions.pauseFocus)
-                    PillButton("Stop", action: actions.stopFocus)
+                    RoundButton("Stop", size: 44, action: actions.stopFocus)
+                    RoundButton(focus.isPaused ? "Resume" : "Pause", prominent: true, size: 44,
+                                action: focus.isPaused ? actions.resumeFocus : actions.pauseFocus)
                 }
             }
         }

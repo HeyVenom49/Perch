@@ -50,7 +50,7 @@ struct NotchRootView: View {
     private var earsModel: EarsModel? {
         switch controller.ears {
         case .none: nil
-        case .focus(let text, let paused, let last): .focus(text: text, paused: paused, lastMinute: last)
+        case .focus(let text, let paused, let last, let progress): .focus(text: text, paused: paused, lastMinute: last, progress: progress)
         case .music: .music(artwork: music.artwork, playing: music.nowPlaying?.isPlaying ?? false)
         }
     }

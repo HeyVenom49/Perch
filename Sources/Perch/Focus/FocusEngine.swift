@@ -80,8 +80,8 @@ import PerchCore
         updateEars()
     }
 
-    func addFive() {
-        timer?.addFiveMinutes()
+    func addMinutes(_ minutes: Int) {
+        timer?.addMinutes(minutes)
         updateEars()
     }
 
@@ -134,7 +134,14 @@ import PerchCore
         guard let timer else { controller.focusEars = .none; return }
         let text = timer.phase == .finished ? "Done" : Self.format(displaySeconds)
         let last = timer.isRunning && timer.mode != .stopwatch && displaySeconds < 60
-        controller.focusEars = .focus(text: text, paused: timer.phase == .paused, lastMinute: last)
+        // The ears show how much of this session is left (or the stopwatch's place in the hour).
+        let progress: Double = if let target = timer.targetSeconds, target > 0 {
+            displaySeconds / target
+        } else {
+            displaySeconds.truncatingRemainder(dividingBy: 3600) / 3600
+        }
+        let rounded = (progress * 120).rounded() / 120   // ~3° steps: the ears don't redraw every second for nothing
+        controller.focusEars = .focus(text: text, paused: timer.phase == .paused, lastMinute: last, progress: rounded)
     }
 
     static func format(_ seconds: TimeInterval) -> String {

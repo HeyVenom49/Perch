@@ -6,6 +6,7 @@ MainActor.assumeIsolated {
     runTaskChecks()
     runNoteChecks()
     runFocusChecks()
+    runFocusDialChecks()
     runNoiseChecks()
     runGeometryChecks()
     runSettingsChecks()

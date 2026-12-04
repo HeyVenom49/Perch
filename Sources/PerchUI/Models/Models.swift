@@ -85,10 +85,16 @@ public struct FocusModel: Equatable, Sendable {
     public var lastMinute: Bool
     /// What a new session would be ("25 min", "Stopwatch"), shown on Home when no timer runs.
     public var idleLabel: String
+    /// Seconds on the dial: left for a countdown, passed for a stopwatch.
+    public var seconds: Double
+    /// When a running countdown ends ("11:07").
+    public var ends: String?
     public init(display: String, isActive: Bool = false, isRunning: Bool = false, isPaused: Bool = false,
-                isFinished: Bool = false, isStopwatch: Bool = false, lastMinute: Bool = false, idleLabel: String = "25 min") {
+                isFinished: Bool = false, isStopwatch: Bool = false, lastMinute: Bool = false, idleLabel: String = "25 min",
+                seconds: Double = 0, ends: String? = nil) {
         self.display = display; self.isActive = isActive; self.isRunning = isRunning; self.isPaused = isPaused
         self.isFinished = isFinished; self.isStopwatch = isStopwatch; self.lastMinute = lastMinute; self.idleLabel = idleLabel
+        self.seconds = seconds; self.ends = ends
     }
 }
 

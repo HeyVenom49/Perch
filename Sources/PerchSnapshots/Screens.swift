@@ -37,7 +37,7 @@ import UniformTypeIdentifiers
                                                      colorHex: "#34C759", joinURL: S.meeting.joinURL, isLive: true))
     s.render("Home", "Home meeting now", S.home(live))
 
-    var focusing = busy; focusing.focus = FocusModel(display: "18:42", isActive: true, isRunning: true)
+    var focusing = busy; focusing.focus = FocusModel(display: "18:42", isActive: true, isRunning: true, seconds: 1122, ends: "11:07")
     s.render("Home", "Home focusing", note: "timer replaces the player; song shrinks to a row", S.home(focusing))
 
     var long = busy
@@ -98,8 +98,17 @@ import UniformTypeIdentifiers
     let playing = PlayingModel(nowPlaying: S.song, artwork: Samples.art, focus: FocusModel(display: "25:00"), selectedMinutes: 25,
                                stopwatch: false, sound: "Rain")
     s.render("Playing", "Playing", full(.playing, PlayingView(model: playing, scrubber: AnyView(ProgressLine(progress: 0.32)))))
-    var running = playing; running.focus = FocusModel(display: "18:42", isActive: true, isRunning: true)
+    var running = playing; running.focus = FocusModel(display: "18:42", isActive: true, isRunning: true, seconds: 1122, ends: "11:07")
     s.render("Playing", "Playing focusing", full(.playing, PlayingView(model: running, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    var paused = playing; paused.focus = FocusModel(display: "18:42", isActive: true, isPaused: true, seconds: 1122)
+    s.render("Playing", "Playing focus paused", full(.playing, PlayingView(model: paused, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    var last = playing; last.focus = FocusModel(display: "0:42", isActive: true, isRunning: true, lastMinute: true, seconds: 42, ends: "10:43")
+    s.render("Playing", "Playing focus last minute", full(.playing, PlayingView(model: last, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    var done = playing; done.focus = FocusModel(display: "Done", isActive: true, isFinished: true)
+    s.render("Playing", "Playing focus done", full(.playing, PlayingView(model: done, scrubber: AnyView(ProgressLine(progress: 0.32)))))
+    var watch = playing; watch.stopwatch = true
+    watch.focus = FocusModel(display: "12:05", isActive: true, isRunning: true, isStopwatch: true, seconds: 725)
+    s.render("Playing", "Playing stopwatch", full(.playing, PlayingView(model: watch, scrubber: AnyView(ProgressLine(progress: 0.32)))))
     var nothing = playing; nothing.nowPlaying = nil; nothing.artwork = nil
     s.render("Playing", "Playing nothing", full(.playing, PlayingView(model: nothing)))
 
@@ -137,8 +146,8 @@ import UniformTypeIdentifiers
 }
 
 @MainActor func renderChrome(into s: Snapshots) {
-    s.render("Beside the notch", "Ears timer", closedNotch(.focus(text: "18:42", paused: false, lastMinute: false)))
-    s.render("Beside the notch", "Ears timer last minute", closedNotch(.focus(text: "0:42", paused: false, lastMinute: true)))
+    s.render("Beside the notch", "Ears timer", closedNotch(.focus(text: "18:42", paused: false, lastMinute: false, progress: 0.75)))
+    s.render("Beside the notch", "Ears timer last minute", closedNotch(.focus(text: "0:42", paused: false, lastMinute: true, progress: 0.03)))
     s.render("Beside the notch", "Ears music", closedNotch(.music(artwork: Samples.art, playing: true)))
     s.render("Beside the notch", "Full-screen banner", Stage(height: 140) {
         BannerView(title: "Design sync", time: "In 2 min, 14:30", hasJoin: true).padding(.top, 44)

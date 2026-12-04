@@ -47,9 +47,15 @@ public struct FocusTimer: Equatable, Sendable {
         phase = .running(since: date)
     }
 
-    public mutating func addFiveMinutes() {
-        guard let target else { return }
-        mode = .countdown(seconds: target + 300)
+    /// The session's length in seconds (nil for a stopwatch).
+    public var targetSeconds: TimeInterval? { target }
+
+    public mutating func addFiveMinutes() { addMinutes(5) }
+
+    /// Lengthens a countdown; a finished one becomes paused so it can carry on.
+    public mutating func addMinutes(_ minutes: Int) {
+        guard let target, minutes > 0 else { return }
+        mode = .countdown(seconds: target + TimeInterval(minutes * 60))
         if phase == .finished { phase = .paused }
     }
 

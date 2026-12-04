@@ -3,7 +3,7 @@ import AppKit
 
 /// What shows beside the closed notch.
 public enum EarsModel {
-    case focus(text: String, paused: Bool, lastMinute: Bool)
+    case focus(text: String, paused: Bool, lastMinute: Bool, progress: Double)
     case music(artwork: NSImage?, playing: Bool)
 }
 
@@ -18,9 +18,8 @@ public struct EarsView: View {
         HStack(spacing: 0) {
             Group {
                 switch model {
-                case .focus(_, let paused, let last):
-                    Image(systemName: paused ? "pause.fill" : "timer").font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
+                case .focus(_, let paused, let last, let progress):
+                    MiniDial(progress: progress, paused: paused, lastMinute: last)
                 case .music(let art, _):
                     ArtworkView(image: art, size: 20, radius: 5)
                 }
@@ -29,7 +28,7 @@ public struct EarsView: View {
             Spacer(minLength: 0)
             Group {
                 switch model {
-                case .focus(let text, let paused, let last):
+                case .focus(let text, let paused, let last, _):
                     Text(text).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
                 case .music(_, let playing):
