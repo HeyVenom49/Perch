@@ -16,10 +16,10 @@ struct NotchRootView: View {
                 .fill(Ink.panel)
             if open {
                 PanelRoot()
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    .transition(Feel.panelContent)
             } else if let ears = earsModel {
                 EarsView(model: ears, earWidth: NotchController.earWidth)
-                    .transition(.opacity)
+                    .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.08)))
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)

@@ -47,7 +47,10 @@ enum EarsContent: Equatable {
         if isOpen { layoutOpen() }
     }
     var notchWidth: CGFloat { notch.width }
-    static let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
+    static var spring: Animation { Feel.open }
+    /// The pointer is resting on the closed notch: it swells a little before opening.
+    private(set) var leaning = false
+    @ObservationIgnored private var closedLayoutGeneration = 0
     /// Size of the closed black shape (notch plus ears).
     private(set) var closedSize = CGSize(width: 200, height: 32)
     /// Horizontal offset of the notch centre from the window centre (non-zero when the open panel is clamped).
@@ -187,7 +190,7 @@ enum EarsContent: Equatable {
             startSuppressionWatch()
         }
         removeMonitors()
-        withAnimation(Self.spring) { isOpen = false }
+        withAnimation(Feel.close) { isOpen = false }
         panel.resignKey()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
@@ -223,6 +226,25 @@ enum EarsContent: Equatable {
         }
         hoverWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.hoverDelay, execute: work)
+        // Only this notch swells (not when the pointer is on another display's notch).
+        if NSMouseInRect(NSEvent.mouseLocation, panel.frame, false) { setLeaning(true) }
+    }
+
+    /// Swells the closed notch while the pointer rests on it; relaxes when it leaves or the panel opens.
+    private func setLeaning(_ on: Bool) {
+        guard on != leaning else { return }
+        leaning = on
+        if !isOpen { layoutClosed() }
+        if on { watchLean() }
+    }
+
+    private func watchLean() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.leaning else { return }
+                if self.isOpen || !self.pointerIsOverNotchArea() { self.setLeaning(false) } else { self.watchLean() }
+            }
+        }
     }
 
     /// Hover target: the closed notch (with ears) on this screen, or any other display's notch strip.
@@ -285,14 +307,35 @@ enum EarsContent: Equatable {
                                        menuBarHeight: menuBar > 0 ? menuBar : NSStatusBar.system.thickness).rect
     }
 
+    /// How far the closed notch swells under the pointer (each side, and downward).
+    static let leanWidth: CGFloat = 6
+    static let leanDepth: CGFloat = 3
+
     private func layoutClosed() {
         guard let screen else { return }
         notch = computeNotch(on: screen)
         let ear = ears == .none ? 0 : Self.earWidth
-        let frame = notch.insetBy(dx: -ear, dy: 0)
-        closedSize = frame.size
+        let lean = leaning && !isOpen
+        var frame = notch.insetBy(dx: -ear - (lean ? Self.leanWidth : 0), dy: 0)
+        if lean { frame.origin.y -= Self.leanDepth; frame.size.height += Self.leanDepth }
         shapeOffsetX = 0
-        panel.setFrame(frame, display: true)
+        closedLayoutGeneration += 1
+        let generation = closedLayoutGeneration
+        let grows = frame.width > panel.frame.width || frame.height > panel.frame.height
+        if grows || isOpen || closedSize == frame.size {
+            // Make room first, then let the shape spring out into it (ears slide out, the notch swells).
+            panel.setFrame(frame, display: true)
+            withAnimation(Feel.lean) { closedSize = frame.size }
+        } else {
+            // Shrink the shape first; shrink the window once it has settled, so nothing is cut off.
+            withAnimation(Feel.lean) { closedSize = frame.size }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, !self.isOpen, self.closedLayoutGeneration == generation else { return }
+                    self.panel.setFrame(frame, display: true)
+                }
+            }
+        }
     }
 
     private func layoutOpen() {

@@ -84,6 +84,8 @@ struct PanelRoot: View {
                     // Alerts show above whatever you're looking at; they never pull you away from typing.
                     if let alert = alertModel(now: ctx.date) { AlertStrip(alert: alert, actions: homeActions) }
                     screen(place, now: ctx.date)
+                        .id(place)
+                        .transition(Feel.crossFade)
                 }
                 // Home hugs its content: report the measured height (the panel adds the band and padding).
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
@@ -114,6 +116,12 @@ struct PanelRoot: View {
         case .shelf: shelfScreen
         case .insights: InsightsView(model: insightsModel)
         }
+    }
+
+    private func toggleDone(_ id: UUID) {
+        let done = !(store.data.tasks.first { $0.id == id }?.isDone ?? false)
+        if done { Feel.tap() }
+        withAnimation(.easeOut(duration: 0.2)) { store.setDone(id, done) }
     }
 
     // MARK: Keyboard: ⌘1…⌘8
@@ -205,7 +213,7 @@ struct PanelRoot: View {
         a.previous = music.previous
         a.openMusic = { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Music.app")) }
         a.join = { NSWorkspace.shared.open($0) }
-        a.toggleTask = { id in store.setDone(id, !(store.data.tasks.first { $0.id == id }?.isDone ?? false)) }
+        a.toggleTask = { id in toggleDone(id) }
         a.addTask = { controller.navigate(to: .today) }
         a.pauseFocus = focus.pause
         a.resumeFocus = focus.resume
@@ -236,7 +244,7 @@ struct PanelRoot: View {
                                week: week, openCount: open, card: dayCard)
         var actions = TodayActions()
         actions.setWeek = { mode = $0 ? "week" : "day" }
-        actions.toggle = { id in store.setDone(id, !(store.data.tasks.first { $0.id == id }?.isDone ?? false)) }
+        actions.toggle = { id in toggleDone(id) }
         actions.plan = { prompts.show(.plan) }
         actions.wrapUp = { prompts.show(.wrapUp) }
         actions.cardDismiss = prompts.dismiss

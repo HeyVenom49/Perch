@@ -102,7 +102,10 @@ struct TaskRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { store.setDone(task.id, !task.isDone) } label: { CheckCircle(done: task.isDone) }.buttonStyle(.plain)
+            Button {
+                if !task.isDone { Feel.tap() }
+                withAnimation(.easeOut(duration: 0.2)) { store.setDone(task.id, !task.isDone) }
+            } label: { CheckCircle(done: task.isDone) }.buttonStyle(.plain)
             if editing {
                 TextField("", text: $editText)
                     .textFieldStyle(.plain).font(PType.body.font(scale)).foregroundStyle(Ink.primary)

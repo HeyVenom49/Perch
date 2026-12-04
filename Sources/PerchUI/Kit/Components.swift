@@ -28,11 +28,14 @@ public struct SectionTitle: View {
 
 public struct CheckCircle: View {
     let done: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public init(done: Bool) { self.done = done }
     public var body: some View {
         Image(systemName: done ? "checkmark.circle.fill" : "circle")
             .font(.system(size: 15))
             .foregroundStyle(done ? Ink.secondary : Ink.tertiary)
+            .contentTransition(.symbolEffect(.replace.downUp))
+            .symbolEffect(.bounce.down, options: .speed(1.4), value: reduceMotion ? false : done)
             .accessibilityLabel(done ? "Done" : "Not done")
     }
 }
