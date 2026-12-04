@@ -8,7 +8,7 @@ import PerchCore
 /// Live bar heights from what the Mac is playing, via a Core Audio process tap.
 ///
 /// Start sequence: own PID → process object → global stereo tap excluding Perch →
-/// private aggregate device holding the tap → IO proc on Core Audio's real-time thread.
+/// private tap-only aggregate device (no hardware sub-devices, so no mic input) → IO proc on Core Audio's real-time thread.
 /// The IO proc only mixes to mono and copies into a preallocated ring under an unfair lock;
 /// a main-actor timer (≤ 30 Hz, ≤ 8 Hz with Reduce Motion) runs the FFT and shaping.
 @MainActor @Observable final class AudioLevels {
@@ -197,18 +197,16 @@ final class TapSession {
         }
         if format.mSampleRate > 0 { session.sampleRate = format.mSampleRate }
         let tapUID: CFString = try readCF(tap, kAudioTapPropertyUID, "read tap UID")
-        let outputDevice: AudioObjectID = try read(AudioObjectID(kAudioObjectSystemObject),
-                                                   kAudioHardwarePropertyDefaultSystemOutputDevice, "read output device")
-        let outputUID: CFString = try readCF(outputDevice, kAudioDevicePropertyDeviceUID, "read output device UID")
 
         let config: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Perch levels",
             kAudioAggregateDeviceUIDKey: "local.perch.levels.\(UUID().uuidString)",
-            kAudioAggregateDeviceMainSubDeviceKey: outputUID as String,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
             kAudioAggregateDeviceTapAutoStartKey: true,
-            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID as String]],
+            // Tap-only on purpose: no hardware sub-device, so the aggregate has no mic/line input
+            // streams and every input buffer the IO proc sees is the tap's output mix.
+            kAudioAggregateDeviceSubDeviceListKey: [] as [[String: Any]],
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true,
                                                kAudioSubTapUIDKey: tapUID as String]],
         ]
