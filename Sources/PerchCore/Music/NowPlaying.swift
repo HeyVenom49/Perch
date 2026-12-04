@@ -3,7 +3,15 @@ import Foundation
 public enum PlayerApp: String, Sendable, CaseIterable {
     case music = "com.apple.Music"
     case spotify = "com.spotify.client"
-    public var displayName: String { self == .music ? "Music" : "Spotify" }
+    /// Media playing in Brave, reported by the Perch extension.
+    case browser = "local.perch.browser"
+    public var displayName: String {
+        switch self {
+        case .music: "Music"
+        case .spotify: "Spotify"
+        case .browser: "Brave"
+        }
+    }
 }
 
 public struct NowPlaying: Equatable, Sendable {

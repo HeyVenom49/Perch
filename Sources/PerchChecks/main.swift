@@ -31,6 +31,7 @@ MainActor.assumeIsolated {
     runShelfFixChecks()
     runInkChecks()
     runUIModelChecks()
+    runBrowserChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")
