@@ -126,8 +126,8 @@ import PerchUI
     }
 
     private func buildStatusItem() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "Perch")
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.image = Self.menuBarBird()
         let menu = NSMenu()
         menu.delegate = self
         let open = NSMenuItem(title: "Open Perch", action: #selector(openPanel), keyEquivalent: "n")
@@ -137,6 +137,9 @@ import PerchUI
         focusItem.target = self
         menu.addItem(focusItem)
         menu.addItem(.separator())
+        let about = NSMenuItem(title: "About Perch", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -151,6 +154,25 @@ import PerchUI
 
     @objc private func openPanel() { notch.open() }
     @objc private func showSettings() { settingsWindow.show() }
+
+    @objc private func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(string: "Your day, in the notch.",
+                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
+        ])
+    }
+
+    /// The bird from the app icon as a template image, so macOS tints it for light and dark menu bars.
+    private static func menuBarBird() -> NSImage? {
+        let r = ImageRenderer(content: BirdShape().fill(Color.black).frame(width: 20, height: 16))
+        r.scale = 2
+        guard let cg = r.cgImage else { return nil }
+        let img = NSImage(cgImage: cg, size: NSSize(width: 20, height: 16))
+        img.isTemplate = true
+        img.accessibilityDescription = "Perch"
+        return img
+    }
     @objc private func toggleFocus() {
         if focus.isActive { focus.stop() } else { focus.start(.countdown(minutes: 25)) }
     }
