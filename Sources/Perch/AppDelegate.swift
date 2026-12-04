@@ -162,13 +162,7 @@ import PerchUI
     @objc private func openPanel() { notch.open() }
     @objc private func showSettings() { settingsWindow.show() }
 
-    @objc private func showAbout() {
-        NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: "Your day, in the notch.",
-                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
-        ])
-    }
+    @objc private func showAbout() { settingsWindow.show(.about) }
 
     /// The bird from the app icon as a template image, so macOS tints it for light and dark menu bars.
     private static func menuBarBird() -> NSImage? {

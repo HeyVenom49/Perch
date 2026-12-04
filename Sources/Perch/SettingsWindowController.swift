@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PerchUI
 import PerchCore
 
 @MainActor final class SettingsWindowController {
@@ -33,12 +34,15 @@ import PerchCore
         self.onPreview = onPreview
     }
 
-    func show() {
+    private let selection = SettingsSelection()
+
+    func show(_ pane: SettingsPane? = nil) {
+        if let pane { selection.pane = pane }
         if window == nil {
             let host = NSHostingController(rootView: SettingsView(store: store, calendar: calendar, alerts: alerts, clips: clips,
                                                                 prompts: prompts, reminders: reminders,
                                                                 spotlight: spotlight, externalNotches: externalNotches, notch: notch, music: music,
-                                                                onPreview: onPreview))
+                                                                onPreview: onPreview, selection: selection))
             let w = NSWindow(contentViewController: host)
             w.title = "Perch Settings"
             w.styleMask = [.titled, .closable]

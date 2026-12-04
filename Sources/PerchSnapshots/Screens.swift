@@ -54,6 +54,7 @@ import UniformTypeIdentifiers
     renderFullScreens(into: s)
     renderChrome(into: s)
     renderWelcome(into: s)
+    renderSettings(into: s)
 }
 
 @MainActor func full<V: View>(_ place: Place, _ v: V) -> some View {
@@ -158,4 +159,18 @@ import UniformTypeIdentifiers
             }
         })
     }
+}
+
+@MainActor func renderSettings(into s: Snapshots) {
+    var st = SettingsState()
+    st.calendarAccess = .granted
+    st.calendarLinks = [CalendarLinkRow(id: "a", name: "calendar.google.com"),
+                        CalendarLinkRow(id: "b", name: "outlook.office365.com", error: "Couldn't reach this calendar. Check the link.")]
+    st.remindersSync = .constant(true)
+    st.remindersNote = "Last synced at 10:41."
+    st.version = "1.0"
+    for pane in SettingsPane.allCases {
+        s.renderWindow("Settings", "Settings \(pane.rawValue)", dark: true, SettingsScreen(pane: .constant(pane), state: st))
+    }
+    s.renderWindow("Settings", "Settings general light", dark: false, SettingsScreen(pane: .constant(.general), state: st))
 }

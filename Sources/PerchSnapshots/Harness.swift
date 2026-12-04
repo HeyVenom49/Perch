@@ -11,6 +11,23 @@ import PerchUI
         try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
     }
 
+    /// Renders through AppKit (NSHostingView in an offscreen window), so real controls draw: toggles, pickers, fields.
+    func renderWindow<V: View>(_ group: String, _ name: String, dark: Bool, _ view: V) {
+        let host = NSHostingView(rootView: view)
+        host.frame.size = host.fittingSize
+        let w = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        w.contentView = host
+        w.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { print("FAILED \(name)"); return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let file = name.lowercased().replacingOccurrences(of: " ", with: "-") + ".png"
+        try? rep.representation(using: .png, properties: [:])?.write(to: outDir.appendingPathComponent(file))
+        entries.append((group, name, file, ""))
+        print("rendered \(file) \(rep.pixelsWide)x\(rep.pixelsHigh)")
+    }
+
     func render<V: View>(_ group: String, _ name: String, note: String = "", _ view: V) {
         let r = ImageRenderer(content: view.environment(\.colorScheme, .dark).environment(\.perchSnapshotMode, true))
         r.scale = 2
