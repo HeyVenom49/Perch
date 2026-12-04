@@ -22,6 +22,8 @@ public enum Ink {
     public static let highlight = Color.white.opacity(Level.highlight)
     /// System red: only for "happening now" (live meeting, last minute of a timer, listening).
     public static let live = Color(red: 1.0, green: 0.27, blue: 0.23)
+    /// Green: only for the charging moment (its bolt and its glow).
+    public static let charging = Color(red: 0.30, green: 0.85, blue: 0.39)
 
     /// WCAG contrast of white at `alpha` composited on black.
     public static func contrastOnBlack(_ alpha: Double) -> Double {

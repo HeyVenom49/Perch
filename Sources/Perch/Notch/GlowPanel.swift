@@ -88,10 +88,12 @@ final class GlowPanel: NSPanel {
 
 /// The cover's colour glowing out from under the closed notch. Shown only while the notch is closed and
 /// settled, music is playing, and "Colour from album art" is on and the cover gives a colour.
+/// The charging moment glows too, in steady green (the charging setting already gates the moment).
 struct CoverGlowView: View {
     static func isVisible(controller: NotchController, music: MusicController, look: LookStore) -> Bool {
-        !controller.isOpen && !controller.closing && controller.ears == .music
-            && music.nowPlaying?.isPlaying == true && palette(music: music, look: look) != nil
+        guard !controller.isOpen, !controller.closing else { return false }
+        if case .charging = controller.ears { return true }
+        return controller.ears == .music && music.nowPlaying?.isPlaying == true && palette(music: music, look: look) != nil
     }
 
     static func palette(music: MusicController, look: LookStore) -> (primary: Color, secondary: Color)? {
@@ -108,8 +110,9 @@ struct CoverGlowView: View {
 
     var body: some View {
         let visible = shown.on
-        NotchGlow(color: Self.palette(music: music, look: look)?.primary,
-                  width: notchWidth ?? controller.closedSize.width, breathing: visible && !reduceMotion)
+        let charging = if case .charging = controller.ears { true } else { false }
+        NotchGlow(color: charging ? Ink.charging : Self.palette(music: music, look: look)?.primary,
+                  width: notchWidth ?? controller.closedSize.width, breathing: visible && !charging && !reduceMotion)
             // Out with the open; back in once the close has settled.
             .animation(visible ? .easeOut(duration: 0.3) : .easeOut(duration: 0.15)) { $0.opacity(visible ? 1 : 0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

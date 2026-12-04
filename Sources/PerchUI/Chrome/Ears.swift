@@ -26,7 +26,7 @@ public struct EarsView: View {
                     ArtworkView(image: art, size: 20, radius: 5)
                 case .charging:
                     Image(systemName: "bolt.fill").font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.30, green: 0.85, blue: 0.39))
+                        .foregroundStyle(Ink.charging)
                 case .meeting(_, _, let color):
                     Circle().fill(color).frame(width: 8, height: 8)
                 }
