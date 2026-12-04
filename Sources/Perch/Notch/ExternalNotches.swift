@@ -60,14 +60,19 @@ import PerchUI
             host.onPointerEntered = { controller.pointerEntered() }
             panel.contentView = host
             let glow = GlowPanel()
+            glow.anchor = panel
             glow.setFrame(GlowGeometry.frame(notch: rect, earWidth: NotchController.earWidth), display: false)
             // External notches don't swell: the glow is as wide as the notch with its ears.
-            glow.setContent(CoverGlowView(notchWidth: rect.width + 2 * NotchController.earWidth)
+            glow.setContent(CoverGlowView(shown: glow.shown, notchWidth: rect.width + 2 * NotchController.earWidth)
                 .environment(controller).environment(music).environment(look))
             panels.append((panel, rect, glow))
         }
         layout()
-        panels.forEach { $0.panel.orderFrontRegardless(); $0.glow.orderBelow($0.panel) }
+        let controller = controller, music = music, look = look
+        for p in panels {
+            p.panel.orderFrontRegardless()
+            p.glow.follow { CoverGlowView.isVisible(controller: controller, music: music, look: look) }
+        }
     }
 }
 

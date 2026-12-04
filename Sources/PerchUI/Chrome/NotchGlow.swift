@@ -16,17 +16,25 @@ public struct NotchGlow: View {
             .fill(color ?? .clear)
             .frame(width: width + 40, height: 70)
             .blur(radius: 28)
-            .opacity(breathing ? level : 0.8)
+            .opacity(animates ? level : 0.8)
             .animation(.easeInOut(duration: 0.6), value: color)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .onAppear { startBreathing() }
-            .onChange(of: breathing) { _, _ in startBreathing() }
+            .onAppear { updateBreathing() }
+            .onChange(of: animates) { _, _ in updateBreathing() }
     }
 
-    private func startBreathing() {
-        guard breathing else { return }
-        level = 0.55
-        withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { level = 1 }
+    /// Breathing only when asked to and there is light to breathe (no colour → nothing to animate).
+    private var animates: Bool { breathing && color != nil }
+
+    /// Starts the breath, or stops it: a plain (non-repeating) animation to the resting level replaces the
+    /// repeating one, so nothing keeps ticking while the glow is hidden.
+    private func updateBreathing() {
+        if animates {
+            level = 0.55
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { level = 1 }
+        } else {
+            withAnimation(.linear(duration: 0.01)) { level = 0.775 }
+        }
     }
 }

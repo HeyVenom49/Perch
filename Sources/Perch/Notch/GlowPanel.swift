@@ -2,9 +2,24 @@ import AppKit
 import SwiftUI
 import PerchUI
 
+/// Whether a glow window is showing its light (its view fades with this).
+@MainActor @Observable final class GlowShown {
+    var on = false
+}
+
 /// Click-through window that sits just below a closed notch and holds its cover glow. It never takes
 /// the pointer, the keyboard or focus: everything under it (menu bar items, title bars) stays usable.
+/// It is on screen only while the glow shows (and while it fades out), so it costs nothing when idle.
 final class GlowPanel: NSPanel {
+    let shown = GlowShown()
+    /// The notch panel this glow sits directly below.
+    weak var anchor: NSWindow?
+    /// Bumped on every show/hide, so a fade-out's delayed order-out never hides a glow that came back.
+    private var generation = 0
+    private var stopped = false
+    /// A little longer than the 0.15 s fade-out.
+    private static let hideDelay: TimeInterval = 0.25
+
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .statusBar
@@ -31,15 +46,59 @@ final class GlowPanel: NSPanel {
         contentView = host
     }
 
-    /// Places the panel directly below `notchPanel` in the window order.
-    func orderBelow(_ notchPanel: NSWindow) {
-        order(.below, relativeTo: notchPanel.windowNumber)
+    override func close() {
+        stopped = true
+        super.close()
+    }
+
+    /// Shows or hides the glow whenever `isVisible`'s observed inputs change.
+    func follow(_ isVisible: @escaping @MainActor @Sendable () -> Bool) {
+        guard !stopped else { return }
+        let on = withObservationTracking { isVisible() } onChange: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.follow(isVisible) } }
+        }
+        setShown(on)
+    }
+
+    /// Puts a showing glow back directly below its notch panel (after the panel was ordered front).
+    func reorder() {
+        guard shown.on, let anchor else { return }
+        order(.below, relativeTo: anchor.windowNumber)
+    }
+
+    /// In: order the window in below the notch, then fade up. Out: fade down, then order the window out.
+    private func setShown(_ on: Bool) {
+        guard on != shown.on else { return }
+        generation += 1
+        if on {
+            shown.on = true
+            reorder()
+        } else {
+            shown.on = false
+            let g = generation
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.hideDelay) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.generation == g, !self.shown.on else { return }
+                    self.orderOut(nil)
+                }
+            }
+        }
     }
 }
 
 /// The cover's colour glowing out from under the closed notch. Shown only while the notch is closed and
 /// settled, music is playing, and "Colour from album art" is on and the cover gives a colour.
 struct CoverGlowView: View {
+    static func isVisible(controller: NotchController, music: MusicController, look: LookStore) -> Bool {
+        !controller.isOpen && !controller.closing && controller.ears == .music
+            && music.nowPlaying?.isPlaying == true && palette(music: music, look: look) != nil
+    }
+
+    static func palette(music: MusicController, look: LookStore) -> (primary: Color, secondary: Color)? {
+        look.settings.coverColour ? ArtPalette.palette(for: music.artwork) : nil
+    }
+
+    let shown: GlowShown
     @Environment(NotchController.self) private var controller
     @Environment(MusicController.self) private var music
     @Environment(LookStore.self) private var look
@@ -48,10 +107,9 @@ struct CoverGlowView: View {
     var notchWidth: CGFloat? = nil
 
     var body: some View {
-        let palette = look.settings.coverColour ? ArtPalette.palette(for: music.artwork) : nil
-        let visible = !controller.isOpen && !controller.closing && controller.ears == .music
-            && music.nowPlaying?.isPlaying == true && palette != nil
-        NotchGlow(color: palette?.primary, width: notchWidth ?? controller.closedSize.width, breathing: !reduceMotion)
+        let visible = shown.on
+        NotchGlow(color: Self.palette(music: music, look: look)?.primary,
+                  width: notchWidth ?? controller.closedSize.width, breathing: visible && !reduceMotion)
             // Out with the open; back in once the close has settled.
             .animation(visible ? .easeOut(duration: 0.3) : .easeOut(duration: 0.15)) { $0.opacity(visible ? 1 : 0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

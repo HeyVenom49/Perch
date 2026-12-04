@@ -150,16 +150,17 @@ enum EarsContent: Equatable {
         orderFront()
     }
 
-    /// Fills the glow window under the closed notch.
-    func setGlow<Content: View>(_ content: Content) {
+    /// Fills the glow window under the closed notch; it shows whenever `isVisible` says so.
+    func setGlow<Content: View>(_ content: Content, isVisible: @escaping @MainActor @Sendable () -> Bool) {
+        glowPanel.anchor = panel
         glowPanel.setContent(content)
-        orderFront()
+        glowPanel.follow(isVisible)
     }
 
     /// Brings the notch to the front, with its glow directly below it.
     private func orderFront() {
         panel.orderFrontRegardless()
-        glowPanel.orderBelow(panel)
+        glowPanel.reorder()
     }
 
     // MARK: Open / close
