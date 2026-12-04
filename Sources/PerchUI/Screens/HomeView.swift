@@ -64,7 +64,7 @@ struct PlayingColumn: View {
                     }
                 }
             } else if let np = model.nowPlaying {
-                let tint = ArtTint.color(for: model.artwork)
+                let tint = ArtPalette.palette(for: model.artwork)?.primary
                 HStack(alignment: .top, spacing: 14) {
                     ArtworkView(image: model.artwork, size: 76)
                         .shadow(color: (tint ?? .clear).opacity(0.45), radius: 14, y: 5)

@@ -39,7 +39,7 @@ public struct PlayingView: View {
 
     public var body: some View {
         if let np = model.nowPlaying {
-            let tint = ArtTint.color(for: model.artwork)
+            let tint = ArtPalette.palette(for: model.artwork)?.primary
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 32) {
                     ArtworkView(image: model.artwork, size: 214, radius: 16)

@@ -39,7 +39,7 @@ public struct EarsView: View {
                     Text(text).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
                 case .music(let art, let playing, let levels):
-                    LevelBars(active: playing && animate, tint: ArtTint.color(for: art) ?? Ink.primary, levels: levels)
+                    LevelBars(active: playing && animate, tint: ArtPalette.palette(for: art)?.primary ?? Ink.primary, levels: levels)
                 case .charging(let percent):
                     Text("\(percent)%").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Ink.primary)
@@ -71,7 +71,8 @@ public struct LevelBars: View {
         return Double(min(max(levels[idx], 0), 1))
     }
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 12, paused: !active)) { ctx in
+        // The 12 Hz clock only drives the procedural motion; live levels redraw the bars on their own.
+        TimelineView(.animation(minimumInterval: 1 / 12, paused: !active || levels != nil)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2.5) {
                 ForEach(0..<3, id: \.self) { i in

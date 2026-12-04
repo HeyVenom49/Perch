@@ -107,7 +107,7 @@ import UniformTypeIdentifiers
     playingControls.controls = MusicControlsModel(shuffle: false, repeatMode: "one", favorite: true, volume: 0.4)
     playingControls.outputs = [OutputModel(id: 1, name: "MacBook Pro Speakers", symbol: "laptopcomputer", isCurrent: true)]
     s.render("Playing", "Playing", full(.playing, PlayingView(model: playingControls,
-        scrubber: AnyView(ProgressLine(progress: 0.32, tint: ArtTint.color(for: Samples.art) ?? .white)))))
+        scrubber: AnyView(ProgressLine(progress: 0.32, tint: ArtPalette.palette(for: Samples.art)?.primary ?? .white)))))
     var colourful = playing; colourful.artwork = Samples.colourfulArt
     colourful.controls = MusicControlsModel(shuffle: true, repeatMode: "all", favorite: nil, volume: 0.62)
     colourful.outputs = [OutputModel(id: 1, name: "MacBook Pro Speakers", symbol: "laptopcomputer", isCurrent: false),
@@ -115,13 +115,13 @@ import UniformTypeIdentifiers
     colourful.nowPlaying = NowPlayingModel(title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", source: "Spotify",
                                            isPlaying: true, progress: 0.55, elapsed: "2:22", remaining: "-1:41")
     s.render("Playing", "Playing colourful cover", full(.playing, PlayingView(model: colourful,
-        scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)))))
+        scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtPalette.palette(for: Samples.colourfulArt)?.primary ?? .white)))))
     let pal = ArtPalette.palette(for: Samples.colourfulArt)
     let levelsFixed: [Float] = (0..<24).map { 0.2 + 0.8 * Float(abs(sin(Double($0) * 0.55 + 0.4))) }
     s.render("Playing", "Playing visualiser", note: "band from fixed levels, cover colours",
              Stage(height: 480) {
                  PanelFrame(place: .playing, date: S.date, height: Place.playing.height) {
-                     PlayingView(model: colourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)),
+                     PlayingView(model: colourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtPalette.palette(for: Samples.colourfulArt)?.primary ?? .white)),
                                  levels: levelsFixed, palette: pal)
                  }
              })
@@ -130,7 +130,7 @@ import UniformTypeIdentifiers
     s.render("Playing", "Playing visualiser idle", note: "paused: flat, quiet bars",
              Stage(height: 480) {
                  PanelFrame(place: .playing, date: S.date, height: Place.playing.height) {
-                     PlayingView(model: pausedColourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)),
+                     PlayingView(model: pausedColourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtPalette.palette(for: Samples.colourfulArt)?.primary ?? .white)),
                                  levels: levelsFixed, palette: pal)
                  }
              })
