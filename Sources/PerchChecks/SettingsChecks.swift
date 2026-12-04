@@ -25,4 +25,17 @@ import PerchCore
         expectEqual(PanelSettings.load(from: d), PanelSettings(), "junk → defaults")
         d.removePersistentDomain(forName: suiteName)
     }
+    suite("LookSettings defaults round trip") {
+        let suiteName = "perch-checks-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: suiteName)!
+        let defaults = LookSettings()
+        expect(defaults.coverColour && !defaults.visualiser && defaults.countdown && defaults.charging, "defaults")
+        expectEqual(LookSettings.load(from: d), defaults, "missing → defaults")
+        var changed = LookSettings()
+        changed.coverColour = false; changed.visualiser = true; changed.countdown = false; changed.charging = false
+        changed.save(to: d)
+        expectEqual(LookSettings.load(from: d), changed)
+        expectEqual(d.object(forKey: "music.visualiser") as? Bool, true, "key")
+        d.removePersistentDomain(forName: suiteName)
+    }
 }

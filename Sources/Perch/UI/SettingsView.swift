@@ -19,6 +19,7 @@ struct SettingsView: View {
     let externalNotches: ExternalNotches
     let notch: NotchController
     let music: MusicController
+    let lookStore: LookStore
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -60,6 +61,10 @@ struct SettingsView: View {
                                  set: { alerts.leadMinutes = $0 })
         st.musicControls = Binding(get: { music.controlsEnabled }, set: { music.controlsEnabled = $0 })
         st.braveConnected = music.browserConnected
+        st.coverColour = Binding(get: { lookStore.settings.coverColour }, set: { lookStore.settings.coverColour = $0 })
+        st.visualiser = Binding(get: { lookStore.settings.visualiser }, set: { lookStore.settings.visualiser = $0 })
+        st.countdown = Binding(get: { lookStore.settings.countdown }, set: { lookStore.settings.countdown = $0 })
+        st.charging = Binding(get: { lookStore.settings.charging }, set: { lookStore.settings.charging = $0 })
         st.clips = Binding(get: { clips.enabled }, set: { clips.enabled = $0 })
         st.version = PerchCore.version
         st.exportMessage = exportMessage
@@ -74,6 +79,9 @@ struct SettingsView: View {
         a.addLink = addICS
         a.removeLink = { id in calendar.icsURLs.removeAll { $0.absoluteString == id } }
         a.refreshCalendars = { Task { await calendar.refresh() } }
+        a.openAudioPrivacy = {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
+        }
         a.showBraveFolder = { NSWorkspace.shared.activateFileViewerSelecting([BrowserBridge.extensionFolder]) }
         a.copy = { text in
             NSPasteboard.general.clearContents()

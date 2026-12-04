@@ -79,6 +79,11 @@ public struct SettingsState {
     public var musicControls: Binding<Bool> = .constant(true)
     public var braveConnected = false
     public var clips: Binding<Bool> = .constant(true)
+    public var coverColour: Binding<Bool> = .constant(true)
+    public var visualiser: Binding<Bool> = .constant(false)
+    public var visualiserNote: String?
+    public var countdown: Binding<Bool> = .constant(true)
+    public var charging: Binding<Bool> = .constant(true)
     public var version = "1"
     public var exportMessage: String?
     public init() {}
@@ -92,6 +97,7 @@ public struct SettingsActions {
     public var addLink: () -> Void = {}
     public var removeLink: (String) -> Void = { _ in }
     public var refreshCalendars: () -> Void = {}
+    public var openAudioPrivacy: () -> Void = {}
     public var showBraveFolder: () -> Void = {}
     public var copy: (String) -> Void = { _ in }
     public var clearClips: () -> Void = {}
@@ -186,6 +192,8 @@ public struct SettingsScreen: View {
             }
             .pickerStyle(.segmented)
             Toggle("Show a notch on other displays", isOn: state.otherDisplays)
+            Toggle("Colour from album art", isOn: state.coverColour)
+            Toggle("Show charging in the notch", isOn: state.charging)
         }
         Section {
             ButtonRow("Open the panel", "See your changes in the notch.", action: actions.showPanel)
@@ -261,6 +269,7 @@ public struct SettingsScreen: View {
             .font(.system(size: 11)).foregroundStyle(.secondary)
         }
         Section {
+            Toggle("Count down to meetings in the notch", isOn: state.countdown)
             Picker("Meeting alerts", selection: state.leadMinutes) {
                 Text("When they start").tag(0)
                 ForEach([1, 2, 5, 10, 15], id: \.self) { Text("\($0) min before").tag($0) }
@@ -273,6 +282,16 @@ public struct SettingsScreen: View {
             Toggle(isOn: state.musicControls) {
                 Text("Control Music and Spotify")
                 Text("Play, pause, skip, scrub and artwork. Off: Perch only shows the song name.")
+            }
+        }
+        Section {
+            Toggle(isOn: state.visualiser) {
+                Text("Visualiser follows the music")
+                Text("Perch listens to what your Mac plays to move the bars. Nothing is recorded or saved.")
+            }
+            if let note = state.visualiserNote {
+                Caption(note, error: true)
+                TextButton("Open System Settings", action: actions.openAudioPrivacy)
             }
         }
         Section {

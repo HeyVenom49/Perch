@@ -227,5 +227,9 @@ import UniformTypeIdentifiers
     for pane in SettingsPane.allCases {
         s.renderWindow("Settings", "Settings \(pane.rawValue)", dark: true, SettingsScreen(pane: .constant(pane), state: st))
     }
+    var noted = st
+    noted.visualiser = .constant(true)
+    noted.visualiserNote = "Perch can't hear your Mac's audio. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording."
+    s.renderWindow("Settings", "Settings music with note", dark: true, SettingsScreen(pane: .constant(.music), state: noted))
     s.renderWindow("Settings", "Settings general light", dark: false, SettingsScreen(pane: .constant(.general), state: st))
 }
