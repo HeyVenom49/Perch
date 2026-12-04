@@ -16,6 +16,7 @@ import PerchUI
     private let music = MusicController()
     private let dictation = Dictation()
     private let shelf = ShelfService()
+    private let outputs = AudioOutputs()
     private var prompts: DayPrompts!
     private var reminders: RemindersSync!
     private var commands: CommandRunner!
@@ -52,7 +53,7 @@ import PerchUI
             return NotchRootView().environment(controller).environment(store).environment(engine)
                 .environment(calendar).environment(alertCenter).environment(clips)
                 .environment(music).environment(dictation).environment(prompts).environment(shelf)
-                .environment(reminders)
+                .environment(reminders).environment(outputs)
         }
         alerts = alertCenter
         music.onChange = { [weak self] in

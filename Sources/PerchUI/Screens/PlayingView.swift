@@ -13,6 +13,13 @@ public struct PlayingActions {
     public var pickMinutes: (Int) -> Void = { _ in }
     public var pickStopwatch: () -> Void = {}
     public var pickSound: (String?) -> Void = { _ in }
+    public var toggleShuffle: () -> Void = {}
+    public var cycleRepeat: () -> Void = {}
+    public var toggleFavorite: () -> Void = {}
+    public var setVolume: (Double) -> Void = { _ in }
+    public var pickOutput: (UInt32) -> Void = { _ in }
+    /// The Music page appeared: read shuffle/repeat/like/volume fresh from the player.
+    public var refreshControls: () -> Void = {}
     public init() {}
 }
 
@@ -36,8 +43,16 @@ public struct PlayingView: View {
                         .id(np.title + np.artist)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                     VStack(alignment: .leading, spacing: 0) {
-                        Label("Playing in \(np.source)", systemImage: Self.sourceSymbol(np.source))
-                            .ptype(.meta).foregroundStyle(Ink.tertiary).padding(.bottom, 10)
+                        HStack {
+                            Label("Playing in \(np.source)", systemImage: Self.sourceSymbol(np.source))
+                                .ptype(.meta).foregroundStyle(Ink.tertiary)
+                            Spacer()
+                            if let fav = model.controls.favorite {
+                                IconToggle(symbol: fav ? "heart.fill" : "heart", on: fav, tint: tint ?? .white,
+                                           label: fav ? "Remove from favourites" : "Add to favourites", action: actions.toggleFavorite)
+                            }
+                        }
+                        .padding(.bottom, 8)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(np.title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.primary).lineLimit(2)
                             Text(np.artist).font(.system(size: 15)).foregroundStyle(Ink.secondary).lineLimit(1)
@@ -45,25 +60,50 @@ public struct PlayingView: View {
                         }
                         .id(np.title + np.artist)
                         .transition(.opacity)
-                        Spacer(minLength: 16)
+                        Spacer(minLength: 10)
                         scrubber.tint(tint ?? .white)
                         if let e = np.elapsed, let r = np.remaining {
                             HStack { Text(e); Spacer(); Text(r) }.ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
                                 .padding(.top, 2)
                         }
-                        HStack(spacing: 42) {
-                            MediaButton(symbol: "backward.fill", size: 20, action: actions.previous)
-                            PlayButton(playing: np.isPlaying, tint: tint ?? .white, action: actions.playPause)
-                            MediaButton(symbol: "forward.fill", size: 20, action: actions.next)
+                        HStack(spacing: 0) {
+                            if let shuffle = model.controls.shuffle {
+                                IconToggle(symbol: "shuffle", on: shuffle, tint: tint ?? .white,
+                                           label: shuffle ? "Shuffle on" : "Shuffle off", action: actions.toggleShuffle)
+                            } else { Color.clear.frame(width: 28, height: 28) }
+                            Spacer()
+                            HStack(spacing: 34) {
+                                MediaButton(symbol: "backward.fill", size: 20, action: actions.previous)
+                                PlayButton(playing: np.isPlaying, tint: tint ?? .white, action: actions.playPause)
+                                MediaButton(symbol: "forward.fill", size: 20, action: actions.next)
+                            }
+                            Spacer()
+                            if let mode = model.controls.repeatMode {
+                                IconToggle(symbol: mode == "one" ? "repeat.1" : "repeat", on: mode != "off", tint: tint ?? .white,
+                                           label: mode == "off" ? "Repeat off" : (mode == "one" ? "Repeat one" : "Repeat all"),
+                                           action: actions.cycleRepeat)
+                            } else { Color.clear.frame(width: 28, height: 28) }
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 12)
+                        .padding(.top, 8)
+                        HStack(spacing: 10) {
+                            if let volume = model.controls.volume {
+                                Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(Ink.tertiary)
+                                VolumeBar(value: volume, tint: tint ?? .white, set: actions.setVolume)
+                                Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(Ink.tertiary)
+                            } else { Spacer() }
+                            if !model.outputs.isEmpty {
+                                OutputMenu(outputs: model.outputs, pick: actions.pickOutput).padding(.leading, 6)
+                            }
+                        }
+                        .frame(height: 20)
+                        .padding(.top, 10)
                     }
-                    .frame(height: 214)
+                    .frame(height: 230)
                 }
                 .padding(.top, 14)
             }
             .animation(.easeInOut(duration: 0.35), value: np.title + np.artist)
+            .onAppear(perform: actions.refreshControls)
         } else {
             EmptyState(symbol: "music.note", title: "Nothing playing",
                        text: "Play something in Music, Spotify or Brave and it shows up here.",
@@ -76,6 +116,78 @@ public struct PlayingView: View {
         case "Spotify": "dot.radiowaves.right"
         case "Brave": "globe"
         default: "music.note"
+        }
+    }
+}
+
+/// A small symbol button that's lit (cover colour) when on: shuffle, repeat, like.
+struct IconToggle: View {
+    let symbol: String
+    let on: Bool
+    let tint: Color
+    let label: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(on ? tint : Ink.tertiary)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 28, height: 28).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A thin volume bar you drag or click, in the cover's colour (drawn in the kit, so it matches the scrubber).
+struct VolumeBar: View {
+    let value: Double
+    let tint: Color
+    let set: (Double) -> Void
+    @ViewState private var hover = false
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Ink.hairline).frame(height: 4)
+                Capsule().fill(tint).frame(width: max(4, w * value), height: 4)
+                Circle().fill(Color.white).frame(width: hover ? 12 : 0, height: hover ? 12 : 0)
+                    .offset(x: max(0, min(w - 12, w * value - 6)))
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in set(min(1, max(0, v.location.x / max(1, w)))) })
+            .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        }
+        .frame(height: 20)
+        .accessibilityElement()
+        .accessibilityLabel("Volume")
+        .accessibilityValue("\(Int(value * 100)) percent")
+        .accessibilityAdjustableAction { d in set(min(1, max(0, value + (d == .increment ? 0.1 : -0.1)))) }
+    }
+}
+
+/// Where sound plays: a menu of the Mac's outputs, current one ticked.
+struct OutputMenu: View {
+    let outputs: [OutputModel]
+    let pick: (UInt32) -> Void
+    @Environment(\.perchSnapshotMode) private var snapshot
+    private var icon: some View {
+        Image(systemName: outputs.first(where: \.isCurrent)?.symbol ?? "airplayaudio")
+            .font(.system(size: 13)).foregroundStyle(Ink.secondary).frame(width: 26, height: 22).contentShape(.rect)
+    }
+    var body: some View {
+        if snapshot { icon } else {
+            Menu {
+                ForEach(outputs) { o in
+                    Button { pick(o.id) } label: {
+                        if o.isCurrent { Label(o.name, systemImage: "checkmark") } else { Text(o.name) }
+                    }
+                }
+            } label: { icon }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .help("Play sound on…")
+            .accessibilityLabel("Sound output: \(outputs.first(where: \.isCurrent)?.name ?? "unknown")")
         }
     }
 }

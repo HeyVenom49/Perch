@@ -170,7 +170,31 @@ public struct UpNextModel {
     public init(days: [(heading: String, events: [EventModel])], access: CalendarAccessState) { self.days = days; self.access = access }
 }
 
+/// Shuffle / repeat / like / volume as the player reports them; nil hides that control.
+public struct MusicControlsModel: Equatable {
+    public var shuffle: Bool?
+    public var repeatMode: String?     // "off" | "all" | "one"
+    public var favorite: Bool?
+    public var volume: Double?
+    public init(shuffle: Bool? = nil, repeatMode: String? = nil, favorite: Bool? = nil, volume: Double? = nil) {
+        self.shuffle = shuffle; self.repeatMode = repeatMode; self.favorite = favorite; self.volume = volume
+    }
+}
+
+/// A sound output (speakers, AirPods, a display…).
+public struct OutputModel: Identifiable, Equatable {
+    public var id: UInt32
+    public var name: String
+    public var symbol: String
+    public var isCurrent: Bool
+    public init(id: UInt32, name: String, symbol: String, isCurrent: Bool) {
+        self.id = id; self.name = name; self.symbol = symbol; self.isCurrent = isCurrent
+    }
+}
+
 public struct PlayingModel {
+    public var controls = MusicControlsModel()
+    public var outputs: [OutputModel] = []
     public var nowPlaying: NowPlayingModel?
     public var artwork: NSImage?
     public var focus: FocusModel

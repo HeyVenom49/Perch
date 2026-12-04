@@ -12,6 +12,7 @@ struct PanelRoot: View {
     @Environment(AlertCenter.self) private var alerts
     @Environment(ClipWatcher.self) private var clips
     @Environment(MusicController.self) private var music
+    @Environment(AudioOutputs.self) private var outputs
     @Environment(DayPrompts.self) private var prompts
     @Environment(ShelfService.self) private var shelf
     @AppStorage("tasks.mode") private var mode = "day"
@@ -378,7 +379,18 @@ struct PanelRoot: View {
         a.pickMinutes = { focus.selectedMinutes = $0; focus.stopwatchMode = false }
         a.pickStopwatch = { focus.stopwatchMode = true }
         a.pickSound = { label in focus.sound = label.flatMap { NoiseGenerator.Sound(rawValue: $0.lowercased()) } }
-        return (model, a)
+        var m = model
+        let c = music.controls, f = music.features
+        m.controls = MusicControlsModel(shuffle: f.shuffle ? c.shuffle : nil, repeatMode: f.repeatModes.isEmpty ? nil : c.repeatMode?.rawValue,
+                                        favorite: f.favorite ? c.favorite : nil, volume: f.volume ? c.volume : nil)
+        m.outputs = outputs.devices.map { OutputModel(id: $0.id, name: $0.name, symbol: $0.symbol, isCurrent: $0.id == outputs.current) }
+        a.toggleShuffle = music.toggleShuffle
+        a.cycleRepeat = music.cycleRepeat
+        a.toggleFavorite = music.toggleFavorite
+        a.setVolume = music.setVolume
+        a.pickOutput = outputs.select
+        a.refreshControls = { music.refreshControls(); outputs.refresh() }
+        return (m, a)
     }
 
     // MARK: Notes

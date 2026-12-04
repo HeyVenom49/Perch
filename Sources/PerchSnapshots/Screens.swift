@@ -97,9 +97,15 @@ import UniformTypeIdentifiers
 
     let playing = PlayingModel(nowPlaying: S.song, artwork: Samples.art, focus: FocusModel(display: "25:00"), selectedMinutes: 25,
                                stopwatch: false, sound: "Rain")
-    s.render("Playing", "Playing", full(.playing, PlayingView(model: playing,
+    var playingControls = playing
+    playingControls.controls = MusicControlsModel(shuffle: false, repeatMode: "one", favorite: true, volume: 0.4)
+    playingControls.outputs = [OutputModel(id: 1, name: "MacBook Pro Speakers", symbol: "laptopcomputer", isCurrent: true)]
+    s.render("Playing", "Playing", full(.playing, PlayingView(model: playingControls,
         scrubber: AnyView(ProgressLine(progress: 0.32, tint: ArtTint.color(for: Samples.art) ?? .white)))))
     var colourful = playing; colourful.artwork = Samples.colourfulArt
+    colourful.controls = MusicControlsModel(shuffle: true, repeatMode: "all", favorite: nil, volume: 0.62)
+    colourful.outputs = [OutputModel(id: 1, name: "MacBook Pro Speakers", symbol: "laptopcomputer", isCurrent: false),
+                         OutputModel(id: 2, name: "AirPods Pro", symbol: "airpods", isCurrent: true)]
     colourful.nowPlaying = NowPlayingModel(title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", source: "Spotify",
                                            isPlaying: true, progress: 0.55, elapsed: "2:22", remaining: "-1:41")
     s.render("Playing", "Playing colourful cover", full(.playing, PlayingView(model: colourful,

@@ -55,7 +55,7 @@ import PerchCore
         }
         let trackChanged = !np.isSameTrack(as: previous)
         nowPlaying = np
-        if trackChanged { artwork = nil; fetchArtwork(app) }
+        if trackChanged { artwork = nil; fetchArtwork(app); refreshControls() }
         if np.position == nil || app == .music { refreshPosition() }
         onChange?()
     }
@@ -72,6 +72,56 @@ import PerchCore
             UserDefaults.standard.set(controlsEnabled, forKey: "music.controls")
             if controlsEnabled { for app in [PlayerApp.music, .spotify] where Self.isRunning(app) { queryState(app) } }
         }
+    }
+
+    // MARK: Shuffle, repeat, like, volume
+
+    /// Read from the player; optimistic while a change is on its way.
+    private(set) var controls = PlayerControlsState()
+    @ObservationIgnored private var volumeWork: DispatchWorkItem?
+
+    var features: PlayerFeatures { PlayerFeatures.of(nowPlaying?.app ?? .browser) }
+
+    func refreshControls() {
+        guard let app = nowPlaying?.app, let query = PlayerScript.query(app: app) else { controls = PlayerControlsState(); return }
+        run(app, query) { [weak self] d in
+            guard let self, let d, d.numberOfItems >= 4, self.nowPlaying?.app == app else { return }
+            let bool = { (i: Int) -> Bool? in d.atIndex(i)?.coerce(toDescriptorType: typeBoolean)?.booleanValue }
+            self.controls = PlayerScript.parseState(app: app, shuffle: bool(1), repeatRaw: d.atIndex(2)?.stringValue,
+                                                    favorite: bool(3), volume: d.atIndex(4).map { Int($0.int32Value) })
+        }
+    }
+
+    func toggleShuffle() {
+        guard let app = nowPlaying?.app, features.shuffle else { return }
+        let on = !(controls.shuffle ?? false)
+        controls.shuffle = on
+        run(app, PlayerScript.setShuffle(on, app: app)) { _ in }
+    }
+
+    func cycleRepeat() {
+        guard let app = nowPlaying?.app, !features.repeatModes.isEmpty else { return }
+        let mode = (controls.repeatMode ?? .off).next(in: features.repeatModes)
+        controls.repeatMode = mode
+        run(app, PlayerScript.setRepeat(mode, app: app)) { _ in }
+    }
+
+    func toggleFavorite() {
+        guard let app = nowPlaying?.app, features.favorite, let current = controls.favorite else { return }
+        controls.favorite = !current
+        run(app, PlayerScript.setFavorite(!current)) { _ in }
+    }
+
+    /// Dragging sends at most one command every 0.12 s.
+    func setVolume(_ level: Double) {
+        guard let app = nowPlaying?.app, features.volume else { return }
+        controls.volume = level
+        volumeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.run(app, PlayerScript.setVolume(level, app: app)) { _ in } }
+        }
+        volumeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
     }
 
     // MARK: Brave (via the Perch extension)

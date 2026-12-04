@@ -56,3 +56,36 @@ import PerchCore
         if let t { expect(max(t.red, t.green, t.blue) <= 0.92, "not glaring") }
     }
 }
+
+@MainActor func runPlayerControlChecks() {
+    suite("player controls: what each app supports") {
+        let m = PlayerFeatures.of(.music), s = PlayerFeatures.of(.spotify), b = PlayerFeatures.of(.browser)
+        expect(m.shuffle && m.favorite && m.volume, "Music: shuffle, like, volume")
+        expectEqual(m.repeatModes, [.off, .all, .one])
+        expect(s.shuffle && s.volume && !s.favorite, "Spotify: no like")
+        expectEqual(s.repeatModes, [.off, .all], "Spotify: repeat on/off only")
+        expect(!b.shuffle && !b.favorite && !b.volume && b.repeatModes.isEmpty, "Brave: none")
+    }
+    suite("player controls: repeat cycles through what the app has") {
+        expectEqual(RepeatMode.off.next(in: PlayerFeatures.of(.music).repeatModes), .all)
+        expectEqual(RepeatMode.all.next(in: PlayerFeatures.of(.music).repeatModes), .one)
+        expectEqual(RepeatMode.one.next(in: PlayerFeatures.of(.music).repeatModes), .off)
+        expectEqual(RepeatMode.all.next(in: PlayerFeatures.of(.spotify).repeatModes), .off)
+    }
+    suite("player controls: commands") {
+        expectEqual(PlayerScript.setShuffle(true, app: .music), "set shuffle enabled to true")
+        expectEqual(PlayerScript.setShuffle(false, app: .spotify), "set shuffling to false")
+        expectEqual(PlayerScript.setRepeat(.one, app: .music), "set song repeat to one")
+        expectEqual(PlayerScript.setRepeat(.all, app: .spotify), "set repeating to true")
+        expectEqual(PlayerScript.setVolume(0.42, app: .music), "set sound volume to 42")
+        expectEqual(PlayerScript.setVolume(1.7, app: .spotify), "set sound volume to 100", "clamped")
+        expectEqual(PlayerScript.setFavorite(true), "set favorited of current track to true")
+        expect(PlayerScript.query(app: .browser) == nil, "Brave isn't scriptable")
+    }
+    suite("player controls: reading the state back") {
+        let m = PlayerScript.parseState(app: .music, shuffle: true, repeatRaw: "one", favorite: false, volume: 64)
+        expectEqual(m.shuffle, true); expectEqual(m.repeatMode, .one); expectEqual(m.favorite, false); expectEqual(m.volume, 0.64)
+        let s = PlayerScript.parseState(app: .spotify, shuffle: false, repeatRaw: "true", favorite: nil, volume: 100)
+        expectEqual(s.repeatMode, .all); expectEqual(s.favorite, nil); expectEqual(s.volume, 1.0)
+    }
+}

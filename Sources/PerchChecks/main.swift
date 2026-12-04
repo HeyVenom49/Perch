@@ -16,6 +16,7 @@ MainActor.assumeIsolated {
     runClipChecks()
     runMusicChecks()
     runArtworkTintChecks()
+    runPlayerControlChecks()
     runCalendarFixChecks()
     runAlertQueueChecks()
     runUpdatedAtChecks()
