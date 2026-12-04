@@ -5,7 +5,7 @@ let package = Package(
     name: "Perch",
     platforms: [.macOS(.v26)],
     targets: [
-        .target(name: "PerchCore"),
+        .target(name: "PerchCore", linkerSettings: [.linkedFramework("Accelerate")]),
         .target(name: "PerchUI", dependencies: ["PerchCore"]),
         .executableTarget(name: "PerchSnapshots", dependencies: ["PerchUI", "PerchCore"]),
         .executableTarget(
@@ -15,6 +15,8 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("Accelerate"),
             ]
         ),
         .executableTarget(name: "PerchChecks", dependencies: ["PerchCore", "PerchUI"]),

@@ -23,6 +23,7 @@ import PerchUI
     private var spotlight: SpotlightIndexer!
     private var externalNotches: ExternalNotches!
     private var lookStore: LookStore!
+    private var audioLevels: AudioLevels!
     /// URLs that arrive before launch finishes (Perch opened by a link).
     private var pendingURLs: [URL] = []
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
@@ -73,11 +74,13 @@ import PerchUI
         commands = CommandRunner(store: store, focus: focus, controller: notch, calendar: calendar)
         spotlight = SpotlightIndexer(store: store)
         lookStore = LookStore()
+        audioLevels = AudioLevels()
         externalNotches = ExternalNotches(controller: notch, music: music)
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                   reminders: reminders, spotlight: spotlight,
                                                   externalNotches: externalNotches,
-                                                  notch: notch, music: music, lookStore: lookStore) { [weak self] in self?.notch.open() }
+                                                  notch: notch, music: music, lookStore: lookStore,
+                                                  audioLevels: audioLevels) { [weak self] in self?.notch.open() }
         notch.openSettings = { [weak self] in self?.settingsWindow.show() }
         buildStatusItem()
         installEditMenu()

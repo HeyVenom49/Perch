@@ -38,6 +38,7 @@ MainActor.assumeIsolated {
     runSweepChecks()
     runBrowserChecks()
     runAudioChecks()
+    runSpectrumAnalyzerChecks()
     runMomentChecks()
 
     if Harness.failures.isEmpty {

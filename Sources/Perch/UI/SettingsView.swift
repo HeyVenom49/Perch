@@ -20,6 +20,7 @@ struct SettingsView: View {
     let notch: NotchController
     let music: MusicController
     let lookStore: LookStore
+    let audioLevels: AudioLevels
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -62,7 +63,11 @@ struct SettingsView: View {
         st.musicControls = Binding(get: { music.controlsEnabled }, set: { music.controlsEnabled = $0 })
         st.braveConnected = music.browserConnected
         st.coverColour = Binding(get: { lookStore.settings.coverColour }, set: { lookStore.settings.coverColour = $0 })
-        st.visualiser = Binding(get: { lookStore.settings.visualiser }, set: { lookStore.settings.visualiser = $0 })
+        st.visualiser = Binding(get: { lookStore.settings.visualiser }, set: { on in
+            lookStore.settings.visualiser = on
+            if on { audioLevels.probe() }   // ask for audio permission right after the click
+        })
+        st.visualiserNote = audioLevels.failed ? Self.audioDeclinedNote : nil
         st.countdown = Binding(get: { lookStore.settings.countdown }, set: { lookStore.settings.countdown = $0 })
         st.charging = Binding(get: { lookStore.settings.charging }, set: { lookStore.settings.charging = $0 })
         st.clips = Binding(get: { clips.enabled }, set: { clips.enabled = $0 })
@@ -95,6 +100,8 @@ struct SettingsView: View {
             .onChange(of: launchAtLogin) { _, on in setLogin(on) }
     }
 
+    static let audioDeclinedNote =
+        "Perch can't hear your Mac's audio. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording."
     static let leadOptions = [0, 1, 2, 5, 10, 15]
     static let textSizes: [(String, Double)] = [("Small", 0.92), ("Default", 1.0), ("Large", 1.1)]
 

@@ -33,6 +33,8 @@
 	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Perch listens to what your Mac is playing to move the music bars. Nothing is recorded or saved.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Perch shows what's playing in Music or Spotify and lets you play, pause and skip from the notch.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
