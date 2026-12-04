@@ -42,6 +42,9 @@ public struct SpectrumShaper: Sendable {
         self.bandBins = map
     }
 
+    /// True when the last push had any raw band at or above 1e-4 (real sound, not a silent stream).
+    public private(set) var audible = false
+
     /// True once every raw band has stayed below 1e-4 for 0.5 s.
     public var isSilent: Bool { silentFor >= Self.silenceDuration - 1e-9 }
 
@@ -55,7 +58,8 @@ public struct SpectrumShaper: Sendable {
         }
 
         let loudest = raw.max() ?? 0
-        silentFor = loudest < Self.silenceThreshold ? silentFor + dt : 0
+        audible = loudest >= Self.silenceThreshold
+        silentFor = audible ? 0 : silentFor + dt
 
         let attackK = Float(1 - exp(-dt / Self.attack))
         let releaseK = Float(1 - exp(-dt / Self.release))

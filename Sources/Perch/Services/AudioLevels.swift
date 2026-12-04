@@ -14,7 +14,7 @@ import PerchCore
 @MainActor @Observable final class AudioLevels {
     /// Shaped bands, or nil when Perch should fall back to procedural motion.
     private(set) var levels: [Float]?
-    /// A Core Audio call failed (most likely no audio-capture permission); drives the settings note.
+    /// Live levels have failed across a retry (most likely no audio-capture permission); drives the settings note.
     private(set) var failed = false
     /// Set by wiring: visualiser setting on, music playing and bars visible.
     var wanted = false {
@@ -25,7 +25,7 @@ import PerchCore
     }
 
     static let bands = 24
-    /// A tap that stays silent this long while music plays was most likely declined (macOS hands back silence).
+    /// A tap that stays silent this long while music plays is suspect (a declined permission hands back silence).
     static let silentFailAfter: TimeInterval = 5
     static let fftSize = 1024
     private static let log = Logger(subsystem: "Perch", category: "audio")
@@ -37,6 +37,8 @@ import PerchCore
     @ObservationIgnored private var lastTick: Date?
     /// When the raw input went silent while levels were wanted; nil while there's sound.
     @ObservationIgnored private var silentSince: Date?
+    /// Start errors and suspicious silences: when to retry and when to show the note.
+    @ObservationIgnored private var retry = AudioRetryPolicy()
     @ObservationIgnored private var probing = false
     @ObservationIgnored private var probeTask: Task<Void, Never>?
     @ObservationIgnored private var mono = [Float](repeating: 0, count: AudioLevels.fftSize)
@@ -44,7 +46,8 @@ import PerchCore
     /// The user just switched the visualiser on: run the tap for about a second so macOS asks for
     /// permission right after the click, then tear down unless something already wants levels.
     func probe() {
-        failed = false
+        retry.reset()
+        syncFailed()
         probeTask?.cancel()
         probing = true
         start()
@@ -56,9 +59,14 @@ import PerchCore
         }
     }
 
+    /// The track changed: a good moment to retry a failed tap (still at most once a minute).
+    func trackChanged() {
+        if wanted, session == nil { start() }
+    }
+
     private func start() {
-        // After a failure, wait for the user to switch the visualiser on again (probe clears `failed`).
-        guard session == nil, !failed else { return }
+        // After a failure, retry at most once a minute per cause (probe clears the back-off).
+        guard session == nil, retry.mayStart(now: Date()) else { return }
         do {
             let s = try TapSession.start(ringSize: Self.fftSize)
             session = s
@@ -70,7 +78,8 @@ import PerchCore
             Self.log.info("tap started at \(s.sampleRate, privacy: .public) Hz")
         } catch {
             Self.log.error("tap failed: \(error.description, privacy: .public)")
-            failed = true
+            retry.failed(.startError, now: Date())
+            syncFailed()
             levels = nil
         }
     }
@@ -104,22 +113,37 @@ import PerchCore
         mono.withUnsafeMutableBufferPointer { s.ring.copyLatest(into: $0) }
         guard let mags = analyzer.magnitudes(mono: mono) else { return }
         let shaped = shaper.push(magnitudes: mags, dt: dt)
-        if failedSilent(now: now) { return }
-        let next = shaper.isSilent || !wanted ? nil : shaped   // a bare probe publishes nothing
+        if shaper.audible, retry.suspended {
+            Self.log.info("tap hears audio again; failures cleared")
+            retry.reset()
+            syncFailed()
+        }
+        if suspectSilence(now: now) { return }
+        // A bare probe, a silent stream or an unconfirmed retry publishes nothing: the bars stay procedural.
+        let next = shaper.isSilent || !wanted || retry.suspended ? nil : shaped
         if next != levels { levels = next }
     }
 
-    /// `wanted` means the visualiser is on and music is playing, so a tap that stays silent is a declined
-    /// permission handing back zeros: report it like any other failure, stop the tap and keep the procedural
-    /// bars until the visualiser is switched on again.
-    private func failedSilent(now: Date) -> Bool {
-        guard wanted, shaper.isSilent else { silentSince = nil; return false }
+    /// `wanted` means the visualiser is on and music is playing, so a tap that stays silent is suspect
+    /// (a declined permission hands back zeros, but so does a quiet intro or a muted player): stop it,
+    /// keep the procedural bars and retry later.
+    private func suspectSilence(now: Date) -> Bool {
+        guard wanted, !shaper.audible else { silentSince = nil; return false }
         guard let since = silentSince else { silentSince = now; return false }
         guard now.timeIntervalSince(since) >= Self.silentFailAfter else { return false }
-        Self.log.error("tap silent for \(Self.silentFailAfter, privacy: .public) s while music plays; treating as declined")
-        failed = true
+        Self.log.error("tap silent for \(Self.silentFailAfter, privacy: .public) s while music plays; retrying later")
+        retry.failed(.silence, now: now)
+        syncFailed()
         stop()
         return true
+    }
+
+    /// The settings note follows the policy: only a failure that outlasted a retry shows it.
+    private func syncFailed() {
+        let note = retry.showsNote
+        guard note != failed else { return }
+        failed = note
+        if note { Self.log.error("live levels failed again after a retry; showing the settings note") }
     }
 }
 

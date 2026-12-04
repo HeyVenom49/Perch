@@ -63,9 +63,15 @@ import PerchUI
                 .environment(reminders).environment(outputs).environment(lookStore).environment(audioLevels)
         }
         alerts = alertCenter
+        var lastTrack: String?
         music.onChange = { [weak self] in
             guard let self else { return }
             self.notch.musicPlaying = self.music.nowPlaying?.isPlaying ?? false
+            let track = self.music.nowPlaying.map { $0.title + "\u{1F}" + $0.artist }
+            if track != lastTrack {
+                lastTrack = track
+                self.audioLevels?.trackChanged()   // a failed tap retries on a new track (back-off permitting)
+            }
         }
         notch.musicPlaying = music.nowPlaying?.isPlaying ?? false
         focus = engine
