@@ -135,4 +135,15 @@ import PerchCore
             expect(max(p.secondary.red, p.secondary.green, p.secondary.blue) >= 0.7, "secondary legible")
         }
     }
+    suite("cover palette: tinted shadows do not outvote real colour") {
+        let shadow = RGB(red: 0.06, green: 0.08, blue: 0.06), darkGrey = RGB(red: 0.12, green: 0.12, blue: 0.12)
+        let red = RGB(red: 0.85, green: 0.12, blue: 0.10)
+        let p = CoverPalette.make(pixels: Array(repeating: shadow, count: 200) + Array(repeating: darkGrey, count: 40)
+                                  + Array(repeating: red, count: 16))
+        expect(p != nil, "has a palette")
+        if let p { expect(hueGap(p.primary, red) <= 0.03, "primary is red, not a lifted green") }
+    }
+    suite("cover palette: an all-dark tinted cover has none") {
+        expect(CoverPalette.make(pixels: Array(repeating: RGB(red: 0.06, green: 0.08, blue: 0.06), count: 256)) == nil, "dark green cast")
+    }
 }

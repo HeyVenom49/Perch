@@ -6,6 +6,8 @@ public struct CoverPalette: Equatable, Sendable {
     public var secondary: ArtworkTint.RGB
 
     private static let bins = 12
+    private static let minValue = 0.18
+    private static let minChroma = 0.08
 
     /// `pixels` is a downsampled cover (e.g. 16×16). nil when the cover has no real colour.
     public static func make(pixels: [ArtworkTint.RGB]) -> CoverPalette? {
@@ -13,11 +15,14 @@ public struct CoverPalette: Equatable, Sendable {
         var sum = [(r: Double, g: Double, b: Double)](repeating: (0, 0, 0), count: bins)
         for p in pixels {
             let mx = max(p.red, p.green, p.blue), mn = min(p.red, p.green, p.blue)
-            guard mx >= 0.04 else { continue }
-            let sat = (mx - mn) / mx
-            guard sat >= 0.15 else { continue }
+            // Near-black pixels with a slight cast look "saturated" by (mx-mn)/mx and, once lifted to a
+            // legible value, turn dark covers green. Ignore anything too dark or too close to grey, and
+            // weight by chroma so real colour outvotes tinted shadows.
+            guard mx >= minValue else { continue }
+            let chroma = mx - mn
+            guard chroma >= minChroma, chroma / mx >= 0.15 else { continue }
             let bin = min(bins - 1, Int(ArtworkTint.hue(p.red, p.green, p.blue) * Double(bins)))
-            let w = sat
+            let w = chroma
             weight[bin] += w
             sum[bin] = (sum[bin].r + p.red * w, sum[bin].g + p.green * w, sum[bin].b + p.blue * w)
         }
