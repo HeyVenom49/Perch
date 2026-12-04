@@ -56,3 +56,12 @@ import PerchCore
         expect(live.isLive, "live"); expectEqual(live.relative, "Now"); expectEqual(live.timeRange, "10:30 – 11:00")
     }
 }
+
+@MainActor func runSweepChecks() {
+    suite("focus time reads like the rest of Perch") {
+        expectEqual(Format.focusTime(minutes: 0), "0 min")
+        expectEqual(Format.focusTime(minutes: 45), "45 min")
+        expectEqual(Format.focusTime(minutes: 60), "1 h")
+        expectEqual(Format.focusTime(minutes: 260), "4 h 20 min")
+    }
+}

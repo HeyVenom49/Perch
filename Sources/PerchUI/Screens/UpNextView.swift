@@ -31,7 +31,7 @@ public struct UpNextView: View {
                 EmptyView()
             }
             if model.days.isEmpty && model.access == .granted {
-                Text("Nothing on your calendar for the next two weeks.").ptype(.body).foregroundStyle(Ink.secondary)
+                EmptyState(symbol: "calendar", title: "Nothing coming up", text: "Your next two weeks are clear.")
             }
             if !model.days.isEmpty {
                 PScroll {
@@ -71,6 +71,23 @@ struct EventLine: View {
             }
         }
         .frame(height: 36)
+    }
+}
+
+/// A centred empty state: a quiet symbol, what's (not) here, and what to do. Used wherever a full view is empty.
+struct EmptyState: View {
+    let symbol: String
+    let title: String
+    let text: String
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 24, weight: .light)).foregroundStyle(Ink.tertiary)
+            Text(title).ptype(.itemTitle).foregroundStyle(Ink.primary)
+            Text(text).ptype(.meta).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                .frame(maxWidth: 360).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, 24)
     }
 }
 

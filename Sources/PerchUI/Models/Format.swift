@@ -17,6 +17,13 @@ public enum Format {
     }
 
     /// "Thursday 4 December"
+    /// "0 min", "45 min", "1 h", "4 h 20 min" (the same style as "In 3 h 48 min").
+    public static func focusTime(minutes m: Int) -> String {
+        let h = m / 60, r = m % 60
+        if h == 0 { return "\(r) min" }
+        return r == 0 ? "\(h) h" : "\(h) h \(r) min"
+    }
+
     public static func homeDate(_ d: Date) -> String { formatter("EEEE d MMMM").string(from: d) }
 
     /// "14:30 – 15:00"

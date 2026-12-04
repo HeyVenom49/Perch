@@ -42,7 +42,7 @@ public struct TodayView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(model.isWeek ? "This week" : "Today").ptype(.heading).foregroundStyle(Ink.primary)
-                    Text("\(model.openCount) left").ptype(.meta).foregroundStyle(Ink.tertiary)
+                    if model.openCount > 0 { Text("\(model.openCount) left").ptype(.meta).foregroundStyle(Ink.tertiary) }
                     Spacer()
                     SegmentedText(options: ["Day", "Week"],
                                   selection: Binding(get: { model.isWeek ? "Week" : "Day" }, set: { actions.setWeek($0 == "Week") }))
@@ -95,7 +95,7 @@ public struct TodayView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("Inbox").ptype(.heading).foregroundStyle(Ink.primary)
-                    Text("\(model.inbox.count)").ptype(.meta).foregroundStyle(Ink.tertiary)
+                    if !model.inbox.isEmpty { Text("\(model.inbox.count)").ptype(.meta).foregroundStyle(Ink.tertiary) }
                 }
                 .padding(.bottom, 10)
                 addField(true).padding(.bottom, 6)

@@ -131,7 +131,7 @@ import UniformTypeIdentifiers
     s.render("Shelf", "Shelf", full(.shelf, ShelfView(items: shelf, dragAll: AnyView(PillButton("Drag all", symbol: "square.stack.3d.up")))))
     s.render("Shelf", "Shelf empty", full(.shelf, ShelfView(items: [])))
 
-    let insights = InsightsModel(doneToday: 3, doneWeek: 17, focusWeek: "4h 20m", streak: 6,
+    let insights = InsightsModel(doneToday: 3, doneWeek: 17, focusWeek: "4 h 20 min", streak: 6,
         bars: [("S", 2, false), ("M", 4, false), ("T", 3, false), ("W", 0, false), ("T", 5, false), ("F", 3, true), ("S", 0, false)].map { ($0.0, $0.1, $0.2) },
         bestHours: "between 10:00 and 12:00")
     s.render("Insights", "Insights", full(.insights, InsightsView(model: insights)))

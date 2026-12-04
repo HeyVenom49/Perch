@@ -460,7 +460,7 @@ struct PanelRoot: View {
         let m = s.focusThisWeekMinutes
         let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "EEEEE"
         return InsightsModel(doneToday: s.completedToday, doneWeek: s.completedThisWeek,
-                             focusWeek: m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m", streak: s.streakDays,
+                             focusWeek: Format.focusTime(minutes: m), streak: s.streakDays,
                              bars: s.dailyCompleted.map { (f.string(from: $0.day.startDate()), $0.count, $0.day == store.today) },
                              bestHours: s.bestHours.map { "between \($0.lowerBound):00 and \($0.upperBound + 1):00" })
     }

@@ -32,6 +32,7 @@ MainActor.assumeIsolated {
     runShelfFixChecks()
     runInkChecks()
     runUIModelChecks()
+    runSweepChecks()
     runBrowserChecks()
 
     if Harness.failures.isEmpty {

@@ -70,8 +70,8 @@ public struct ClipsView: View {
                     PillButton("Turn on", action: turnOn)
                 }
             } else if clips.isEmpty {
-                Text("Copy something or take a screenshot. Click one to copy it again, or drag it into any app.")
-                    .ptype(.body).foregroundStyle(Ink.secondary).frame(maxWidth: 440, alignment: .leading)
+                EmptyState(symbol: "doc.on.clipboard", title: "No clips yet",
+                           text: "Copy something or take a screenshot. Click a clip to copy it again, or drag it into any app.")
             } else {
                 PScroll(.horizontal) {
                     HStack(alignment: .top, spacing: 14) {
@@ -151,13 +151,8 @@ public struct ShelfView: View {
             }
             if let message { Text(message).ptype(.meta).foregroundStyle(Ink.secondary) }
             if items.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "tray.and.arrow.down").font(.system(size: 24, weight: .light)).foregroundStyle(Ink.tertiary)
-                    Text("Drop files here").ptype(.itemTitle).foregroundStyle(Ink.primary)
-                    Text("Then drag them into any folder to move them, or send them with AirDrop.")
-                        .ptype(.meta).foregroundStyle(Ink.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyState(symbol: "tray.and.arrow.down", title: "Drop files here",
+                           text: "Then drag them into any folder to move them, or send them with AirDrop.")
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Ink.hairline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             } else {
@@ -205,6 +200,8 @@ public struct InsightsView: View {
             }
             .padding(.bottom, 22)
             let maxCount = max(1, model.bars.map(\.count).max() ?? 1)
+            let empty = model.bars.allSatisfy { $0.count == 0 }
+            Text("Tasks done, last 7 days").ptype(.meta).foregroundStyle(Ink.tertiary).padding(.bottom, 8)
             HStack(alignment: .bottom, spacing: 14) {
                 ForEach(Array(model.bars.enumerated()), id: \.offset) { _, b in
                     VStack(spacing: 6) {
@@ -216,7 +213,7 @@ public struct InsightsView: View {
                     }
                 }
             }
-            .frame(height: 120, alignment: .bottom)
+            .frame(height: empty ? 44 : 120, alignment: .bottom)   // no tall empty box before there's anything to show
             Text(model.bestHours.map { "You focus best \($0)." } ?? "Run a few focus sessions and Perch will spot your best hours.")
                 .ptype(.body).foregroundStyle(Ink.secondary).padding(.top, 14)
             Spacer(minLength: 0)
