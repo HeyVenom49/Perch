@@ -66,6 +66,14 @@ import PerchCore
     func next() { if fromBrowser { BrowserBridge.send(.next) } else { command("next track") } }
     func previous() { if fromBrowser { BrowserBridge.send(.previous) } else { command("previous track") } }
 
+    /// Settings / welcome switch. Track names still show (they come from Music's own broadcasts).
+    var controlsEnabled: Bool = UserDefaults.standard.object(forKey: "music.controls") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(controlsEnabled, forKey: "music.controls")
+            if controlsEnabled { for app in [PlayerApp.music, .spotify] where Self.isRunning(app) { queryState(app) } }
+        }
+    }
+
     // MARK: Brave (via the Perch extension)
 
     /// Whether Brave's extension has checked in since launch.
@@ -173,7 +181,8 @@ import PerchCore
 
     /// Runs `tell application … <body>` on a background queue; never launches a player that isn't running.
     private func run(_ app: PlayerApp, _ body: String, completion: @escaping @MainActor (NSAppleEventDescriptor?) -> Void) {
-        guard Self.isRunning(app) else { completion(nil); return }
+        // "Music and Spotify controls" off: never talk to the players (and never trigger the permission prompt).
+        guard controlsEnabled, Self.isRunning(app) else { completion(nil); return }
         // The `is running` guard inside the script closes the gap between this check and execution:
         // a player that quits meanwhile is never relaunched.
         let source = """

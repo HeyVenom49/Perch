@@ -53,6 +53,7 @@ import UniformTypeIdentifiers
     s.render("Home", "Home large text", note: "Text size: Large", S.home(busy).environment(\.perchTextScale, 1.1))
     renderFullScreens(into: s)
     renderChrome(into: s)
+    renderWelcome(into: s)
 }
 
 @MainActor func full<V: View>(_ place: Place, _ v: V) -> some View {
@@ -141,4 +142,20 @@ import UniformTypeIdentifiers
     s.render("Beside the notch", "Full-screen banner", Stage(height: 140) {
         BannerView(title: "Design sync", time: "In 2 min, 14:30", hasJoin: true).padding(.top, 44)
     })
+}
+
+@MainActor func renderWelcome(into s: Snapshots) {
+    let feats = [
+        WelcomeFeature(id: "calendar", title: "Calendar and meeting alerts", reason: "See what's next and join calls from the notch", symbol: "calendar", isOn: true),
+        WelcomeFeature(id: "music", title: "Music and Spotify controls", reason: "Play, pause and skip, with album artwork", symbol: "music.note", isOn: true),
+        WelcomeFeature(id: "clips", title: "Clips", reason: "Keep your recent copies and screenshots", symbol: "doc.on.clipboard", isOn: false),
+        WelcomeFeature(id: "reminders", title: "Sync with Reminders", reason: "Your tasks on iPhone and Apple Watch", symbol: "checklist", isOn: false),
+    ]
+    for step in 0..<4 {
+        s.render("Welcome", "Welcome step \(step + 1)", Stage(height: 480) {
+            PanelFrame(place: .home, date: S.date, height: Place.today.height, showsNavigation: false) {
+                WelcomeView(step: step, features: feats)
+            }
+        })
+    }
 }

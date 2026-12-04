@@ -27,7 +27,25 @@ enum EarsContent: Equatable {
     @ObservationIgnored var escCapture = 0
     /// Opens the Settings window (set by the app delegate).
     @ObservationIgnored var openSettings: () -> Void = {}
-    var openSize: CGSize { CGSize(width: 720, height: place == .home ? homeHeight : Place.today.height) }
+    /// The first-run welcome is showing (until it's finished).
+    var showingWelcome = !UserDefaults.standard.bool(forKey: "welcome.done") {
+        didSet { if isOpen { layoutOpen() } }
+    }
+    var openSize: CGSize {
+        CGSize(width: 720, height: showingWelcome ? Place.today.height : (place == .home ? homeHeight : Place.today.height))
+    }
+
+    /// Opens the panel on the welcome (Settings → "Show welcome again").
+    func showWelcome() {
+        showingWelcome = true
+        open()
+    }
+
+    func finishWelcome() {
+        UserDefaults.standard.set(true, forKey: "welcome.done")
+        withAnimation(Self.spring) { showingWelcome = false }
+        if isOpen { layoutOpen() }
+    }
     var notchWidth: CGFloat { notch.width }
     static let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
     /// Size of the closed black shape (notch plus ears).

@@ -9,14 +9,16 @@ public struct PanelFrame<Content: View>: View {
     let settings: () -> Void
     let height: CGFloat?
     let drawsBackground: Bool
+    let showsNavigation: Bool
     let content: Content
 
     /// `height: nil` hugs the content (Home); full views pass their fixed height.
     /// `drawsBackground: false` when the host draws the (animated) black shape itself.
     public init(place: Place, date: String, height: CGFloat? = nil, notchGap: CGFloat = 200, drawsBackground: Bool = true,
-                open: @escaping (Place) -> Void = { _ in },
+                showsNavigation: Bool = true, open: @escaping (Place) -> Void = { _ in },
                 settings: @escaping () -> Void = {}, @ViewBuilder content: () -> Content) {
         self.drawsBackground = drawsBackground
+        self.showsNavigation = showsNavigation
         self.place = place; self.date = date; self.height = height; self.notchGap = notchGap; self.open = open; self.settings = settings
         self.content = content()
     }
@@ -30,6 +32,7 @@ public struct PanelFrame<Content: View>: View {
                     TextButton("Home", symbol: "chevron.left") { open(.home) }   // Esc is handled by the app
                 }
                 Spacer(minLength: notchGap)
+                if showsNavigation {
                 HStack(spacing: 16) {
                     ForEach(Place.topWords, id: \.self) { p in TopWord(place: p, selected: p == place) { open(p) } }
                     Button(action: settings) {
@@ -38,6 +41,7 @@ public struct PanelFrame<Content: View>: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Settings")
+                }
                 }
             }
             .frame(height: 32)

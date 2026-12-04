@@ -37,6 +37,9 @@ struct SettingsView: View {
                     .onChange(of: launchAtLogin) { _, on in setLogin(on) }
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
                 LabeledContent("Shortcut", value: "⌥N")
+                Toggle("Music and Spotify controls (play, pause, skip, artwork)",
+                       isOn: Binding(get: { music.controlsEnabled }, set: { music.controlsEnabled = $0 }))
+                Button("Show welcome again") { notch.showWelcome() }
                 Toggle("Open when the pointer rests on the notch",
                        isOn: Binding(get: { notch.hoverEnabled }, set: { notch.hoverEnabled = $0 }))
             }

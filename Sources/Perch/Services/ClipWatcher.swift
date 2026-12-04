@@ -23,7 +23,9 @@ import PerchCore
     @ObservationIgnored private var shotsSince = Date()
 
     init() {
-        enabled = UserDefaults.standard.object(forKey: "clips.enabled") as? Bool ?? true
+        // Never chosen: existing setups keep Clips on (as before); a fresh setup waits for the welcome to ask.
+        enabled = UserDefaults.standard.object(forKey: "clips.enabled") as? Bool
+            ?? FileManager.default.fileExists(atPath: PlannerFile.defaultURL.path)
         if enabled { start() }
     }
 

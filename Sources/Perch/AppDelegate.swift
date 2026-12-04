@@ -27,6 +27,11 @@ import PerchUI
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Someone who already uses Perch (data on disk) doesn't need the welcome.
+        if !UserDefaults.standard.bool(forKey: "welcome.done"),
+           FileManager.default.fileExists(atPath: PlannerFile.defaultURL.path) {
+            UserDefaults.standard.set(true, forKey: "welcome.done")
+        }
         BrowserBridge.install()   // keeps the Brave extension and its messaging host up to date
         let store = store
         let calendar = CalendarService()
@@ -47,6 +52,7 @@ import PerchUI
             return NotchRootView().environment(controller).environment(store).environment(engine)
                 .environment(calendar).environment(alertCenter).environment(clips)
                 .environment(music).environment(dictation).environment(prompts).environment(shelf)
+                .environment(reminders)
         }
         alerts = alertCenter
         music.onChange = { [weak self] in
@@ -73,6 +79,7 @@ import PerchUI
         buildStatusItem()
         installEditMenu()
         observePanelForNoteFlush()
+        if notch.showingWelcome { notch.open() }   // first start: say hello
         pendingURLs.forEach { commands.handle($0) }
         pendingURLs.removeAll()
     }

@@ -15,10 +15,63 @@ struct PanelRoot: View {
     @Environment(DayPrompts.self) private var prompts
     @Environment(ShelfService.self) private var shelf
     @AppStorage("tasks.mode") private var mode = "day"
+    @Environment(RemindersSync.self) private var reminders
     @ViewState private var notesDay: DayKey?
+    @ViewState private var welcomeStep = 0
+    @ViewState private var welcomeChoices: [String: Bool] = [:]
     @ViewState private var toast: String?
 
     var body: some View {
+        if controller.showingWelcome { welcome } else { panel }
+    }
+
+    // MARK: Welcome
+
+    private var welcome: some View {
+        let features = [
+            WelcomeFeature(id: "calendar", title: "Calendar and meeting alerts", reason: "See what's next and join calls from the notch", symbol: "calendar", isOn: welcomeChoices["calendar"] ?? true),
+            WelcomeFeature(id: "music", title: "Music and Spotify controls", reason: "Play, pause and skip, with album artwork", symbol: "music.note", isOn: welcomeChoices["music"] ?? true),
+            WelcomeFeature(id: "clips", title: "Clips", reason: "Keep your recent copies and screenshots", symbol: "doc.on.clipboard", isOn: welcomeChoices["clips"] ?? false),
+            WelcomeFeature(id: "reminders", title: "Sync with Reminders", reason: "Your tasks on iPhone and Apple Watch", symbol: "checklist", isOn: welcomeChoices["reminders"] ?? false),
+        ]
+        var a = WelcomeActions()
+        a.toggle = { id in welcomeChoices[id] = !(welcomeChoices[id] ?? false) }
+        a.back = { withAnimation(.easeOut(duration: 0.18)) { welcomeStep = max(0, welcomeStep - 1) } }
+        a.next = {
+            if welcomeStep == 2 { applyWelcomeChoices() }
+            withAnimation(.easeOut(duration: 0.18)) { welcomeStep = min(3, welcomeStep + 1) }
+        }
+        a.finish = { welcomeStep = 0; controller.finishWelcome() }
+        return PanelFrame(place: .home, date: Format.homeDate(Date()), height: Place.today.height, notchGap: controller.notchWidth + 8,
+                          drawsBackground: false, showsNavigation: false) {
+            WelcomeView(step: welcomeStep, features: features, actions: a)
+        }
+        .onAppear(perform: seedWelcomeChoices)
+        .environment(\.perchTextScale, AppSettings.shared.panel.textScale)
+    }
+
+    /// The switches start from what's set now, so replaying the welcome never turns anything off by surprise.
+    private func seedWelcomeChoices() {
+        welcomeStep = 0
+        welcomeChoices = ["calendar": calendar.access != .denied, "music": music.controlsEnabled,
+                          "clips": clips.enabled, "reminders": reminders.enabled]
+    }
+
+    /// Applies only the switches that changed; permissions are asked now, only for what was turned on.
+    private func applyWelcomeChoices() {
+        if let on = welcomeChoices["music"], on != music.controlsEnabled { music.controlsEnabled = on }
+        if let on = welcomeChoices["clips"], on != clips.enabled { clips.enabled = on }
+        let wantsCalendar = welcomeChoices["calendar"] == true && calendar.access == .notDetermined
+        let wantsReminders = welcomeChoices["reminders"].map { $0 != reminders.enabled } ?? false
+        Task {
+            if wantsCalendar { await calendar.requestAccess() }
+            if wantsReminders { reminders.enabled = welcomeChoices["reminders"] ?? false }
+        }
+    }
+
+    // MARK: Panel
+
+    @ViewBuilder private var panel: some View {
         let place = controller.place
         // Times on screen (song position, "In 5 min", alert countdown) need a clock.
         let tick: TimeInterval = (place == .home || place == .playing) ? 1 : (place == .upNext ? 30 : 60)
