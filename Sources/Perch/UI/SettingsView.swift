@@ -12,6 +12,7 @@ struct SettingsView: View {
     let spotlight: SpotlightIndexer
     let externalNotches: ExternalNotches
     let notch: NotchController
+    let music: MusicController
     let onPreview: () -> Void
     @ViewState private var newICS = ""
     @ViewState private var icsError: String?
@@ -95,6 +96,22 @@ struct SettingsView: View {
                 Button("Clear history") { clips.clear() }
                 Text("Clip history is kept in memory only and is gone when Perch quits. Images you attach to a task are saved in Perch's data folder. Copies that password managers mark as private are skipped.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Brave") {
+                LabeledContent("Perch for Brave") {
+                    Text(music.browserConnected ? "Connected" : "Not set up yet").foregroundStyle(.secondary)
+                }
+                Text("To show what's playing in Brave on the notch: open brave://extensions, switch on Developer mode, click Load unpacked, and choose the extension folder.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button("Show extension folder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([BrowserBridge.extensionFolder])
+                    }
+                    Button("Copy “brave://extensions”") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString("brave://extensions", forType: .string)
+                    }
+                }
             }
             Section("Shortcuts & Siri") {
                 Text("In the Shortcuts app, add an \"Open URL\" action with one of these links. Name the shortcut (e.g. \"Start focus\") and say \"Hey Siri, start focus\".")

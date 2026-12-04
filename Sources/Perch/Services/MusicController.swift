@@ -17,6 +17,7 @@ import PerchCore
     ]
 
     init() {
+        listenToBrowser()
         let dnc = DistributedNotificationCenter.default()
         for (app, name) in Self.notifications {
             dnc.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] note in
@@ -61,18 +62,62 @@ import PerchCore
 
     // MARK: Controls
 
-    func playPause() { command("playpause") }
-    func next() { command("next track") }
-    func previous() { command("previous track") }
+    func playPause() { if fromBrowser { BrowserBridge.send(.toggle) } else { command("playpause") } }
+    func next() { if fromBrowser { BrowserBridge.send(.next) } else { command("next track") } }
+    func previous() { if fromBrowser { BrowserBridge.send(.previous) } else { command("previous track") } }
+
+    // MARK: Brave (via the Perch extension)
+
+    /// Whether Brave's extension has checked in since launch.
+    private(set) var browserConnected = false
+    private var fromBrowser: Bool { nowPlaying?.app == .browser }
+
+    private func listenToBrowser() {
+        let dnc = DistributedNotificationCenter.default()
+        dnc.addObserver(forName: BrowserBridge.update, object: nil, queue: .main) { [weak self] note in
+            let media = (note.userInfo?["json"] as? String).flatMap { BrowserMedia.parse(Data($0.utf8)) }
+            MainActor.assumeIsolated {
+                self?.browserConnected = true
+                if let media { self?.handleBrowser(media) }
+            }
+        }
+        dnc.addObserver(forName: BrowserBridge.hello, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.browserConnected = true }
+        }
+    }
+
+    /// The most recent thing to start playing wins, whether that's Brave or Music/Spotify.
+    private func handleBrowser(_ media: BrowserMedia) {
+        let np = media.nowPlaying(at: Date())
+        if let np {
+            guard np.isPlaying || fromBrowser || nowPlaying == nil else { return }   // a paused tab doesn't take over
+            let changed = !np.isSameTrack(as: nowPlaying)
+            nowPlaying = np
+            if changed {
+                artwork = nil
+                if let url = media.artwork {
+                    Task { @MainActor [weak self] in
+                        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+                        if self?.nowPlaying?.isSameTrack(as: np) == true { self?.artwork = NSImage(data: data) }
+                    }
+                }
+            }
+        } else if fromBrowser {
+            nowPlaying = nil
+            artwork = nil
+        }
+        onChange?()
+    }
 
     func seek(to seconds: TimeInterval) {
+        if fromBrowser { nowPlaying?.setPosition(seconds, at: Date()); BrowserBridge.send(.seek(seconds)); return }
         guard let app = nowPlaying?.app else { return }
         nowPlaying?.setPosition(seconds, at: Date())
         run(app, "set player position to \(Int(seconds))") { _ in }
     }
 
     func refreshPosition() {
-        guard let app = nowPlaying?.app else { return }
+        guard let app = nowPlaying?.app, app != .browser else { return }   // Brave reports its own position
         run(app, "get player position") { [weak self] d in
             guard let d, let self, self.nowPlaying?.app == app else { return }
             self.nowPlaying?.setPosition(d.doubleValue, at: Date())
@@ -121,6 +166,8 @@ import PerchCore
                     if self?.nowPlaying?.app == .spotify { self?.artwork = NSImage(data: data) }
                 }
             }
+        case .browser:
+            break   // Brave sends its artwork URL with each update
         }
     }
 

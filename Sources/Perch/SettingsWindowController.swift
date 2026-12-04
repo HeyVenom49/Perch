@@ -13,12 +13,15 @@ import PerchCore
     private let spotlight: SpotlightIndexer
     private let externalNotches: ExternalNotches
     private let notch: NotchController
+    private let music: MusicController
     private let onPreview: () -> Void
 
     init(store: PlannerStore, calendar: CalendarService, alerts: AlertCenter, clips: ClipWatcher,
          prompts: DayPrompts, reminders: RemindersSync, spotlight: SpotlightIndexer,
-         externalNotches: ExternalNotches, notch: NotchController, onPreview: @escaping () -> Void) {
+         externalNotches: ExternalNotches, notch: NotchController, music: MusicController,
+         onPreview: @escaping () -> Void) {
         self.notch = notch
+        self.music = music
         self.spotlight = spotlight
         self.externalNotches = externalNotches
         self.store = store
@@ -34,7 +37,7 @@ import PerchCore
         if window == nil {
             let host = NSHostingController(rootView: SettingsView(store: store, calendar: calendar, alerts: alerts, clips: clips,
                                                                 prompts: prompts, reminders: reminders,
-                                                                spotlight: spotlight, externalNotches: externalNotches, notch: notch,
+                                                                spotlight: spotlight, externalNotches: externalNotches, notch: notch, music: music,
                                                                 onPreview: onPreview))
             let w = NSWindow(contentViewController: host)
             w.title = "Perch Settings"

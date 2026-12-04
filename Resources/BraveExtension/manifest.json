@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Perch for Brave",
+  "version": "1.0.0",
+  "description": "Shows what's playing in Brave on Perch's notch and lets Perch play, pause and skip it.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoN3HHAYun78hhNa8AyhH6KuPBfgMJb9T4Uqevkn57mU3p7VQO1GkF981+d7kVtMPxwsTM+xaKL8/oMPo7q2H6fdDJCerLGJSK6BTP5FamTSaPUUl69fvwvv+uYA1BNK29jniEbPLGSeoeAwNwuR6B8S/O7XNw8Zbp6HV0iqy9W6wRpO9eEtW+/AxLEm6S+sduXBgedh2hDXubH6AXHRxmPWUE7teCmK6MvoCHc5EScImoNS1McWcXOdWWG0q8fyHmYEvMBBR2d5w0RKZSSsqAkKdWpXkjI6CX2Zus0j7ZoelN/QW25ZCW8zf1asLYs928jiFl1mgJSAYJd8lZqSIHQIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "js": ["content.js"],
+    "all_frames": true,
+    "run_at": "document_idle"
+  }]
+}

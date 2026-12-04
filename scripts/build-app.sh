@@ -13,6 +13,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Perch"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp -R Resources/BraveExtension "$APP/Contents/Resources/BraveExtension"
 [ -f Resources/Perch.entitlements ] && ENT=(--entitlements Resources/Perch.entitlements) || ENT=()
 
 if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then

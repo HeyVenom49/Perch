@@ -27,6 +27,7 @@ import PerchUI
     private let focusItem = NSMenuItem(title: "Start Focus · 25 min", action: #selector(toggleFocus), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        BrowserBridge.install()   // keeps the Brave extension and its messaging host up to date
         let store = store
         let calendar = CalendarService()
         let clips = clips
@@ -67,7 +68,7 @@ import PerchUI
         settingsWindow = SettingsWindowController(store: store, calendar: calendar, alerts: alerts, clips: clips, prompts: prompts,
                                                   reminders: reminders, spotlight: spotlight,
                                                   externalNotches: externalNotches,
-                                                  notch: notch) { [weak self] in self?.notch.open() }
+                                                  notch: notch, music: music) { [weak self] in self?.notch.open() }
         notch.openSettings = { [weak self] in self?.settingsWindow.show() }
         buildStatusItem()
         installEditMenu()
