@@ -45,7 +45,7 @@ The owner chose the **expressive** direction (B) over the restrained one, then i
 - **Core Audio process tap on system output — chosen.** Gives a copy of everything playing; permission is the narrow "record audio from other apps" (system audio recording) prompt; light; FFT via Accelerate (vDSP).
 - ScreenCaptureKit audio — rejected: needs the much scarier Screen Recording permission and is heavier.
 
-**Where the glow is drawn**
+**Where the glow is drawn** (revised during planning: since the owner chose no bloom on open, the glow exists only while closed, so a separate always-click-through glow window behind each closed notch gives the same look without new click-through handling in the notch windows; its width follows the same `closedSize` animation, so hover stays in lockstep)
 - **Grow the existing notch window — chosen.** The glow is drawn in the same SwiftUI tree under the notch shape, so it springs, resizes and recolours in lockstep; existing pass-through outside the shape keeps clicks working.
 - Separate glow window behind the notch — rejected: two windows to keep in sync through every spring is where glitches come from.
 
