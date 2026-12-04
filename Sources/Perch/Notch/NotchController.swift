@@ -356,7 +356,7 @@ enum EarsContent: Equatable {
         let grows = frame.width > panel.frame.width || frame.height > panel.frame.height
         if grows || isOpen || closedSize == frame.size {
             // Make room first, then let the shape spring out into it (ears slide out, the notch swells).
-            panel.setFrame(frame, display: true)
+            setPanelFrame(frame)
             withAnimation(Feel.lean) { closedSize = frame.size }
         } else {
             // Shrink the shape first; shrink the window once it has settled, so nothing is cut off.
@@ -364,7 +364,7 @@ enum EarsContent: Equatable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, !self.isOpen, self.closedLayoutGeneration == generation else { return }
-                    self.panel.setFrame(frame, display: true)
+                    self.setPanelFrame(frame)
                 }
             }
         }
@@ -378,7 +378,20 @@ enum EarsContent: Equatable {
         let size = CGSize(width: max(openSize.width, closedSize.width), height: openWindowHeight)
         let frame = NotchGeometry.openFrame(notch: notch, size: size, screenFrame: screen.frame)
         shapeOffsetX = notch.midX - frame.midX
-        panel.setFrame(frame, display: true)
+        setPanelFrame(frame)
+    }
+
+    /// Resizes the window and settles SwiftUI's layout right away, outside any animation. Otherwise the size
+    /// change lands in the next animated update and the shape slides in from the window's old centre.
+    private func setPanelFrame(_ frame: NSRect) {
+        guard frame != panel.frame else { return }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            panel.setFrame(frame, display: false)
+            panel.contentView?.layoutSubtreeIfNeeded()
+        }
+        panel.displayIfNeeded()
     }
 
     private func screenChanged() {
