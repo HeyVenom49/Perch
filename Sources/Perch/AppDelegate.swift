@@ -25,6 +25,7 @@ import PerchUI
     private var lookStore: LookStore!
     private var audioLevels: AudioLevels!
     private var powerWatcher: PowerWatcher!
+    private let presence = ScreenPresence()
     /// URLs that arrive before launch finishes (Perch opened by a link).
     private var pendingURLs: [URL] = []
     private let store = PlannerStore(file: PlannerFile(url: PlannerFile.defaultURL))
@@ -124,13 +125,23 @@ import PerchUI
         }
     }
 
-    /// The tap runs only while its bars can be seen: visualiser on, music playing, and either the closed notch
-    /// shows the music ears or the open panel is on Music.
+    /// The tap runs only while its bars can be seen: visualiser on, music playing, displays awake and unlocked,
+    /// and either the settled closed notch shows the music ears or the open panel is on Music.
+    /// The 3 s charging moment counts as music ears (they come straight back), so plugging in doesn't
+    /// rebuild the tap twice. A full-screen app on the home display hides the notch, unless external
+    /// notches on other displays may still show the bars.
     private func updateLevelsWanted() {
-        let notch = notch!, look = lookStore!
+        let notch = notch!, look = lookStore!, presence = presence, external = externalNotches!
         let wanted = withObservationTracking {
-            look.settings.visualiser && notch.musicPlaying
-                && ((!notch.isOpen && notch.ears == .music) || (notch.isOpen && notch.place == .playing))
+            let musicEars: Bool
+            switch notch.ears {
+            case .music, .charging: musicEars = true
+            default: musicEars = false
+            }
+            let fullScreenHides = presence.homeFullScreen && (!external.enabled || NSScreen.screens.count == 1)
+            return look.settings.visualiser && notch.musicPlaying
+                && !presence.displaysAsleep && !presence.locked && !fullScreenHides
+                && ((!notch.isOpen && !notch.closing && musicEars) || (notch.isOpen && notch.place == .playing))
         } onChange: { [weak self] in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateLevelsWanted() } }
         }

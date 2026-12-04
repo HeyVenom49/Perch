@@ -65,7 +65,7 @@ struct SettingsView: View {
         st.coverColour = Binding(get: { lookStore.settings.coverColour }, set: { lookStore.settings.coverColour = $0 })
         st.visualiser = Binding(get: { lookStore.settings.visualiser }, set: { on in
             lookStore.settings.visualiser = on
-            if on { audioLevels.probe() }   // ask for audio permission right after the click
+            if on { audioLevels.probe() } else { audioLevels.visualiserTurnedOff() }   // probe: ask for audio permission right after the click
         })
         st.visualiserNote = audioLevels.failed ? Self.audioDeclinedNote : nil
         st.countdown = Binding(get: { lookStore.settings.countdown }, set: { lookStore.settings.countdown = $0 })

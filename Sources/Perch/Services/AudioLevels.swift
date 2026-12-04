@@ -17,12 +17,17 @@ import PerchCore
     /// Live levels have failed across a retry (most likely no audio-capture permission); drives the settings note.
     private(set) var failed = false
     /// Set by wiring: visualiser setting on, music playing and bars visible.
+    /// Starting and stopping the tap are synchronous Core Audio calls, so neither runs on the change itself
+    /// (that is usually an open or close animation): stop waits `stopDelay` and start waits `startDelay`,
+    /// and either is cancelled if `wanted` flips back first.
     var wanted = false {
         didSet {
             guard wanted != oldValue else { return }
-            if wanted { start() } else if !probing { stop() }
+            scheduleTransition()
         }
     }
+    static let startDelay: Duration = .milliseconds(500)
+    static let stopDelay: Duration = .seconds(2)
 
     static let bands = 24
     /// A tap that stays silent this long while music plays is suspect (a declined permission hands back silence).
@@ -42,6 +47,43 @@ import PerchCore
     @ObservationIgnored private var probing = false
     @ObservationIgnored private var probeTask: Task<Void, Never>?
     @ObservationIgnored private var mono = [Float](repeating: 0, count: AudioLevels.fftSize)
+    /// A delayed start or stop waiting to run (see `wanted`).
+    @ObservationIgnored private var transition: Task<Void, Never>?
+
+    private func scheduleTransition() {
+        transition?.cancel()
+        transition = nil
+        if wanted {
+            guard session == nil else { return }   // a pending stop was just cancelled: keep the running tap
+            transition = Task { [weak self] in
+                try? await Task.sleep(for: Self.startDelay)
+                guard let self, !Task.isCancelled, self.wanted else { return }
+                self.transition = nil
+                self.start()
+            }
+        } else {
+            guard session != nil, !probing else { return }
+            transition = Task { [weak self] in
+                try? await Task.sleep(for: Self.stopDelay)
+                guard let self, !Task.isCancelled, !self.wanted, !self.probing else { return }
+                self.transition = nil
+                self.stop()
+            }
+        }
+    }
+
+    /// The visualiser was switched off: forget failures and back-off, so the settings note goes away
+    /// and switching it on again starts fresh.
+    func visualiserTurnedOff() {
+        probeTask?.cancel()
+        probeTask = nil
+        probing = false
+        retry.reset()
+        syncFailed()
+        transition?.cancel()
+        transition = nil
+        stop()   // a settings click, not an animation: no need to wait
+    }
 
     /// The user just switched the visualiser on: run the tap for about a second so macOS asks for
     /// permission right after the click, then tear down unless something already wants levels.
@@ -222,8 +264,10 @@ final class TapSession {
     deinit { tearDown() }
 
     static func start(ringSize: Int) throws(AudioTapError) -> TapSession {
+        // Perch plays no audio of its own, so if Core Audio has no process object for it there is nothing
+        // to exclude: tap everything rather than fail.
         let own = try processObject(for: getpid())
-        let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: [own])
+        let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: own == kAudioObjectUnknown ? [] : [own])
         desc.uuid = UUID()
         desc.name = "Perch levels"
         desc.isPrivate = true
