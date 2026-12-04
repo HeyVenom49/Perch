@@ -1,6 +1,8 @@
 #!/bin/bash
 # Builds Perch.app with Command Line Tools only, signs it, installs to ~/Applications and launches it.
+# --no-install: only build and sign build/Perch.app (used by make-release.sh).
 set -euo pipefail
+INSTALL=1; [ "${1:-}" = "--no-install" ] && INSTALL=0
 cd "$(dirname "$0")/.."
 IDENTITY="Perch Local Signing"
 APP="build/Perch.app"
@@ -24,6 +26,8 @@ else
   echo "!!! macOS permissions will reset on every rebuild. Run scripts/make-signing-cert.sh once."
   codesign --force --options runtime ${ENT[@]+"${ENT[@]}"} --sign - "$APP"
 fi
+
+if [ "$INSTALL" = 0 ]; then echo "Built $APP"; exit 0; fi
 
 pkill -x Perch || true
 mkdir -p "$HOME/Applications"
