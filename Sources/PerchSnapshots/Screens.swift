@@ -120,7 +120,7 @@ import UniformTypeIdentifiers
     let levelsFixed: [Float] = (0..<24).map { 0.2 + 0.8 * Float(abs(sin(Double($0) * 0.55 + 0.4))) }
     s.render("Playing", "Playing visualiser", note: "band from fixed levels, cover colours",
              Stage(height: 480) {
-                 PanelFrame(place: .playing, date: S.date, height: Place.playing.height, wash: pal?.primary) {
+                 PanelFrame(place: .playing, date: S.date, height: Place.playing.height) {
                      PlayingView(model: colourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)),
                                  levels: levelsFixed, palette: pal)
                  }
@@ -129,7 +129,7 @@ import UniformTypeIdentifiers
     pausedColourful.nowPlaying?.isPlaying = false
     s.render("Playing", "Playing visualiser idle", note: "paused: flat, quiet bars",
              Stage(height: 480) {
-                 PanelFrame(place: .playing, date: S.date, height: Place.playing.height, wash: pal?.primary) {
+                 PanelFrame(place: .playing, date: S.date, height: Place.playing.height) {
                      PlayingView(model: pausedColourful, scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtTint.color(for: Samples.colourfulArt) ?? .white)),
                                  levels: levelsFixed, palette: pal)
                  }

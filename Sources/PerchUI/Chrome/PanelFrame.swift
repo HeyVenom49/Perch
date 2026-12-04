@@ -57,7 +57,7 @@ public struct PanelFrame<Content: View>: View {
         }
         .frame(width: 720, height: height)
         .fixedSize(horizontal: false, vertical: height == nil)
-        .background { CoverWash(color: wash).clipShape(NotchPanelShape()).allowsHitTesting(false) }
+        .background { CoverWash(color: place == .home ? wash : nil).clipShape(NotchPanelShape()).allowsHitTesting(false) }
         .background(drawsBackground ? Ink.panel : .clear, in: NotchPanelShape())
     }
 }
