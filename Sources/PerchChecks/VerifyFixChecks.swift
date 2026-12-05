@@ -29,4 +29,15 @@ import PerchUI
         expectEqual(wrong, 0, "covers given another cover's palette")
     }
 
+    suite("live levels: published while a stop is pending, not during a bare probe") {
+        func gate(silent: Bool = false, wanted: Bool = true, probing: Bool = false, suspended: Bool = false) -> Bool {
+            LevelsGate.publishes(silent: silent, wanted: wanted, probing: probing, suspended: suspended)
+        }
+        expect(gate(), "wanted and audible")
+        expect(gate(wanted: false), "closing: the tap still runs for its stop delay, keep the live bars")
+        expect(!gate(wanted: false, probing: true), "a bare permission probe publishes nothing")
+        expect(gate(wanted: true, probing: true), "a probe while bars are wanted publishes")
+        expect(!gate(silent: true), "silence")
+        expect(!gate(suspended: true), "unconfirmed retry")
+    }
 }

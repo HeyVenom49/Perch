@@ -162,7 +162,8 @@ import PerchCore
         }
         if suspectSilence(now: now) { return }
         // A bare probe, a silent stream or an unconfirmed retry publishes nothing: the bars stay procedural.
-        let next = shaper.isSilent || !wanted || retry.suspended ? nil : shaped
+        let next = LevelsGate.publishes(silent: shaper.isSilent, wanted: wanted, probing: probing,
+                                        suspended: retry.suspended) ? shaped : nil
         if next != levels { levels = next }
     }
 
