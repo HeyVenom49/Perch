@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import PerchCore
 
 /// Now playing for Apple Music and Spotify. Track changes arrive as distributed notifications;
@@ -15,6 +16,11 @@ import PerchCore
     @ObservationIgnored var onChange: (() -> Void)?
 
     @ObservationIgnored private let scriptQueue = DispatchQueue(label: "perch.applescript")
+    /// Whether macOS lets Perch control each player. No AppleScript goes to a player until it's `.allowed`.
+    private(set) var permission: [PlayerApp: PlayerPermission] = [:]
+    /// Players whose permission has been settled this session (asked or answered), so a player's
+    /// broadcasts never pop the prompt more than once.
+    @ObservationIgnored private var permissionSettled: Set<PlayerApp> = []
 
     static let notifications: [(PlayerApp, String)] = [
         (.music, "com.apple.Music.playerInfo"),
@@ -41,8 +47,9 @@ import PerchCore
                 self.onChange?()
             }
         }
-        // If a player is already running at launch, ask it once what's playing.
-        for app in PlayerApp.allCases where Self.isRunning(app) { queryState(app) }
+        // If a player is already running at launch, find out whether Perch may talk to it (no prompt here);
+        // once allowed, ask it what's playing.
+        for app in [PlayerApp.music, .spotify] where Self.isRunning(app) { checkPermission(app, ask: false) }
     }
 
     static func isRunning(_ app: PlayerApp) -> Bool {
@@ -57,6 +64,12 @@ import PerchCore
         }
         if np.position == nil, previous?.isSameTrack(as: np) == true, let p = previous?.position(at: Date()) {
             np.setPosition(p, at: Date())
+        }
+        // The first time a player is seen this session, settle its permission: ask now if it was never
+        // answered (a clear moment: the person just started playing), otherwise just read it.
+        if (app == .music || app == .spotify), !permissionSettled.contains(app) {
+            let current = permission[app] ?? .notAsked
+            checkPermission(app, ask: PlayerPermission.shouldAsk(current, controlsOn: controlsEnabled))
         }
         let trackChanged = !np.isSameTrack(as: previous)
         nowPlaying = np
@@ -75,7 +88,7 @@ import PerchCore
     var controlsEnabled: Bool = UserDefaults.standard.object(forKey: "music.controls") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(controlsEnabled, forKey: "music.controls")
-            if controlsEnabled { for app in [PlayerApp.music, .spotify] where Self.isRunning(app) { queryState(app) } }
+            if controlsEnabled { askForPermissions() }
         }
     }
 
@@ -248,10 +261,53 @@ import PerchCore
         }
     }
 
+    // MARK: Permission
+
+    static func isInstalled(_ app: PlayerApp) -> Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.rawValue) != nil
+    }
+
+    /// The welcome's Continue (music on) and switching controls on: ask for each installed player now.
+    /// A player that isn't running answers `.notRunning`; it's asked the first time it plays.
+    func askForPermissions() {
+        for app in [PlayerApp.music, .spotify] where Self.isInstalled(app) {
+            let current = permission[app] ?? .notAsked
+            checkPermission(app, ask: PlayerPermission.shouldAsk(current, controlsOn: controlsEnabled))
+        }
+    }
+
+    /// Reads (or, with `ask`, requests) the Automation permission off the main thread — the call waits while
+    /// the macOS prompt is up. Publishes the result; when a player becomes allowed, Perch reads it straight away.
+    func checkPermission(_ app: PlayerApp, ask: Bool) {
+        guard app == .music || app == .spotify else { return }
+        let bundleID = app.rawValue
+        DispatchQueue.global(qos: .userInitiated).async {
+            var desc = AEAddressDesc()
+            let status: OSStatus = bundleID.withCString { ptr in
+                guard AECreateDesc(typeApplicationBundleID, ptr, strlen(ptr), &desc) == noErr else { return -50 }
+                defer { AEDisposeDesc(&desc) }
+                return AEDeterminePermissionToAutomateTarget(&desc, typeWildCard, typeWildCard, ask)
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let result = PlayerPermission.from(osStatus: Int32(status))
+                    let was = self.permission[app]
+                    if result != .notRunning { self.permissionSettled.insert(app) }
+                    // Not running says nothing about the permission: keep what was known.
+                    if result != .notRunning || was == nil { self.permission[app] = result == .notRunning ? .notAsked : result }
+                    if result == .allowed, was != .allowed { self.queryState(app) }
+                    if self.nowPlaying?.app == app, result == .allowed, was != .allowed {
+                        self.fetchArtwork(app); self.refreshControls(); self.refreshPosition()
+                    }
+                }
+            }
+        }
+    }
+
     /// Runs `tell application … <body>` on a background queue; never launches a player that isn't running.
     private func run(_ app: PlayerApp, _ body: String, completion: @escaping @MainActor (NSAppleEventDescriptor?) -> Void) {
         // "Music and Spotify controls" off: never talk to the players (and never trigger the permission prompt).
-        guard controlsEnabled, Self.isRunning(app) else { completion(nil); return }
+        guard controlsEnabled, permission[app] == .allowed, Self.isRunning(app) else { completion(nil); return }
         // The `is running` guard inside the script closes the gap between this check and execution:
         // a player that quits meanwhile is never relaunched.
         let source = """

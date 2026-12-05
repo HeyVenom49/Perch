@@ -64,6 +64,8 @@ struct PanelRoot: View {
     /// Applies only the switches that changed; permissions are asked now, only for what was turned on.
     private func applyWelcomeChoices() {
         if let on = welcomeChoices["music"], on != music.controlsEnabled { music.controlsEnabled = on }
+        // Ask macOS now, at a moment the person understands, even if the switch was already on.
+        if welcomeChoices["music"] == true { music.askForPermissions() }
         if let on = welcomeChoices["clips"], on != clips.enabled { clips.enabled = on }
         let wantsCalendar = welcomeChoices["calendar"] == true && calendar.access == .notDetermined
         let wantsReminders = welcomeChoices["reminders"].map { $0 != reminders.enabled } ?? false
