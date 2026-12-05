@@ -28,7 +28,7 @@ You only need the Command Line Tools, not Xcode.
 
 ```sh
 ./scripts/make-signing-cert.sh   # once: a local signing certificate, so macOS keeps Perch's permissions across rebuilds
-./scripts/build-app.sh           # builds, installs to ~/Applications and opens Perch
+./scripts/build-app.sh           # builds, installs into /Applications and opens Perch
 swift run PerchChecks            # the checks
 ./scripts/make-release.sh        # a zip for a GitHub release
 ```

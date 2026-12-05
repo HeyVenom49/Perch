@@ -1,12 +1,14 @@
 #!/bin/bash
-# Builds Perch.app with Command Line Tools only, signs it, installs to ~/Applications and launches it.
+# Builds Perch.app with Command Line Tools only, signs it, installs it into /Applications and opens it.
+# (Falls back to ~/Applications when /Applications isn't writable, e.g. a non-admin account.)
 # --no-install: only build and sign build/Perch.app (used by make-release.sh).
 set -euo pipefail
 INSTALL=1; [ "${1:-}" = "--no-install" ] && INSTALL=0
 cd "$(dirname "$0")/.."
 IDENTITY="Perch Local Signing"
 APP="build/Perch.app"
-DEST="$HOME/Applications/Perch.app"
+DEST="/Applications/Perch.app"
+[ -w /Applications ] || DEST="$HOME/Applications/Perch.app"
 
 swift build -c release --product Perch
 BIN="$(swift build -c release --show-bin-path)/Perch"
@@ -30,8 +32,11 @@ fi
 if [ "$INSTALL" = 0 ]; then echo "Built $APP"; exit 0; fi
 
 pkill -x Perch || true
-mkdir -p "$HOME/Applications"
+mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"
 ditto "$APP" "$DEST"
 open "$DEST"
-echo "Installed $DEST"
+# An older build in ~/Applications would show up twice in Spotlight; keep only the one just installed.
+[ "$DEST" != "$HOME/Applications/Perch.app" ] && rm -rf "$HOME/Applications/Perch.app"
+echo
+echo "✅ Perch is installed: $DEST (it's opening now)"
