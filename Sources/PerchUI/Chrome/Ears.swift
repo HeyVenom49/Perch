@@ -23,7 +23,13 @@ public struct EarsView: View {
                 case .focus(_, let paused, let last, let progress):
                     MiniDial(progress: progress, paused: paused, lastMinute: last)
                 case .music(let art, _, _):
-                    ArtworkView(image: art, size: 20, radius: 5)
+                    // A new cover cross-fades over the old one (MusicController keeps the old until it arrives).
+                    ZStack {
+                        ArtworkView(image: art, size: 20, radius: 5)
+                            .id(art.map(ObjectIdentifier.init))
+                            .transition(.opacity)
+                    }
+                    .animation(animate ? .easeInOut(duration: 0.4) : nil, value: art)
                 case .charging:
                     Image(systemName: "bolt.fill").font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Ink.charging)
@@ -39,7 +45,8 @@ public struct EarsView: View {
                     Text(text).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
                 case .music(let art, let playing, let levels):
-                    LevelBars(active: playing && animate, tint: ArtPalette.palette(for: art)?.primary ?? Ink.primary, levels: levels)
+                    LevelBars(active: playing && animate, tint: ArtPalette.palette(for: art)?.primary ?? Ink.primary, levels: levels,
+                              tintFade: animate)
                 case .charging(let percent):
                     Text("\(percent)%").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Ink.primary)
@@ -60,8 +67,10 @@ public struct LevelBars: View {
     let active: Bool
     let tint: Color
     let levels: [Float]?
-    public init(active: Bool, tint: Color = Ink.primary, levels: [Float]? = nil) {
-        self.active = active; self.tint = tint; self.levels = levels
+    let tintFade: Bool
+    /// `tintFade`: a new tint (track change) fades in over 0.6 s, like the glow and the wash.
+    public init(active: Bool, tint: Color = Ink.primary, levels: [Float]? = nil, tintFade: Bool = false) {
+        self.active = active; self.tint = tint; self.levels = levels; self.tintFade = tintFade
     }
 
     /// Bar `i` reads the low, mid or high third of the spectrum.
@@ -76,12 +85,14 @@ public struct LevelBars: View {
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2.5) {
                 ForEach(0..<3, id: \.self) { i in
-                    Capsule().fill(tint)
+                    Capsule()
                         .frame(width: 3, height: !active ? [6, 10, 7][i]
                                : (levels.map { 5 + 9 * level(i, $0) } ?? 5 + 9 * abs(sin(t * (2.6 + Double(i) * 0.9) + Double(i) * 1.7))))
                 }
             }
             .frame(height: 16)
+            // Scoped, so only the colour animates; bar heights keep following the levels directly.
+            .animation(tintFade ? .easeInOut(duration: 0.6) : nil) { $0.foregroundStyle(tint) }
         }
     }
 }

@@ -5,7 +5,12 @@ import PerchCore
 /// AppleScript is used only for controls, artwork and position, and only when the player is running.
 @MainActor @Observable final class MusicController {
     private(set) var nowPlaying: NowPlaying?
-    private(set) var artwork: NSImage?
+    private(set) var artwork: NSImage? {
+        didSet { artworkTrack = currentTrack }
+    }
+    /// Bumped on every track change; `artworkTrack` says which track the shown cover belongs to.
+    @ObservationIgnored private var currentTrack = 0
+    @ObservationIgnored private var artworkTrack = 0
     /// Called when play state changes so the notch ears can update.
     @ObservationIgnored var onChange: (() -> Void)?
 
@@ -55,7 +60,7 @@ import PerchCore
         }
         let trackChanged = !np.isSameTrack(as: previous)
         nowPlaying = np
-        if trackChanged { artwork = nil; fetchArtwork(app); refreshControls() }
+        if trackChanged { keepCoverUntilNew(); fetchArtwork(app); refreshControls() }
         if np.position == nil || app == .music { refreshPosition() }
         onChange?()
     }
@@ -152,7 +157,7 @@ import PerchCore
             let changed = !np.isSameTrack(as: nowPlaying)
             nowPlaying = np
             if changed {
-                artwork = nil
+                keepCoverUntilNew()
                 if let url = media.artwork {
                     Task { @MainActor [weak self] in
                         guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
@@ -206,6 +211,20 @@ import PerchCore
             self.nowPlaying = np
             self.fetchArtwork(app)
             self.onChange?()
+        }
+    }
+
+    /// A new track keeps the previous cover until its own arrives, so the cover and its colours cross-fade
+    /// instead of blinking through "no cover" for the ~100 ms the fetch takes. A track whose cover
+    /// doesn't arrive within a second (none, or the fetch failed) clears it.
+    private func keepCoverUntilNew() {
+        currentTrack += 1
+        let track = currentTrack
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.currentTrack == track, self.artworkTrack != track, self.artwork != nil else { return }
+                self.artwork = nil
+            }
         }
     }
 
