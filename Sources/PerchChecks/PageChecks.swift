@@ -27,7 +27,7 @@ import PerchUI
         expectEqual(Format.notePreview("\n\n  Ideas for Q4  \n- one"), "Ideas for Q4")
         expectEqual(Format.notePreview("- move pricing slide"), "move pricing slide")
         expectEqual(Format.notePreview("   \n"), "")
-        expectEqual(Format.wordCount("Ideas for the Q4 review\n- ask Riya"), 7)
+        expectEqual(Format.wordCount("Ideas for the Q4 review\n- ask the team"), 8)
         expectEqual(Format.wordCount(""), 0)
     }
 

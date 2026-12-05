@@ -17,7 +17,7 @@ struct KitSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tasks").ptype(.heading).foregroundStyle(Ink.primary)
                 Text("Design sync").ptype(.itemTitle).foregroundStyle(Ink.primary)
-                Text("Send invoice to Riya").ptype(.body).foregroundStyle(Ink.primary)
+                Text("Send the invoice").ptype(.body).foregroundStyle(Ink.primary)
                 Text("14:30 – 15:00").ptype(.meta).monospacedDigit().foregroundStyle(Ink.secondary)
                 Text("25:00").ptype(.timer(34)).foregroundStyle(Ink.primary)
             }
@@ -29,7 +29,7 @@ struct KitSheet: View {
                 SegmentedText(options: ["Day", "Week"], selection: .constant("Day"))
             }
             VStack(alignment: .leading, spacing: 0) {
-                TaskLine(TaskRowModel(title: "Send invoice to Riya", time: "11:00"))
+                TaskLine(TaskRowModel(title: "Send the invoice", time: "11:00"))
                 TaskLine(TaskRowModel(title: "Review Q4 plan", carried: true))
                 TaskLine(TaskRowModel(title: "Water plants", done: true))
                 PlaceholderRow(symbol: "plus", text: "Add task")

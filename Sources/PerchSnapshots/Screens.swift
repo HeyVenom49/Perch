@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 @MainActor enum S {
     static let date = "Friday 4 December"
-    static let tasks = [TaskRowModel(title: "Send invoice to Riya", time: "11:00"),
+    static let tasks = [TaskRowModel(title: "Send the invoice", time: "11:00"),
                         TaskRowModel(title: "Review Q4 plan", carried: true),
                         TaskRowModel(title: "Call mom", time: "17:00")]
     static let song = NowPlayingModel(title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", isPlaying: true,
@@ -75,7 +75,7 @@ import UniformTypeIdentifiers
     _ = day
     let todayModel = TodayModel(isWeek: false,
         today: S.tasks + [TaskRowModel(title: "Book dentist"), TaskRowModel(title: "Water plants", done: true)],
-        inbox: [TaskRowModel(title: "Read Atomic Habits"), TaskRowModel(title: "Renew passport"), TaskRowModel(title: "Gift for Ana")],
+        inbox: [TaskRowModel(title: "Read Atomic Habits"), TaskRowModel(title: "Renew passport"), TaskRowModel(title: "Buy a birthday gift")],
         week: [], openCount: 4, card: nil)
     s.render("Today", "Today", full(.today, TodayView(model: todayModel)))
     var plan = todayModel
@@ -97,7 +97,7 @@ import UniformTypeIdentifiers
         EventModel(id: t, title: t, timeRange: r, relative: "", colorHex: c, joinURL: join ? S.meeting.joinURL : nil, isLive: live, location: loc) }
     let upNext = UpNextModel(days: [
         ("Today", [ev("Standup", "10:30 – 11:00", "#34C759", true, true, nil), ev("Design sync", "14:30 – 15:00", "#5A9EFF", true, false, nil),
-                   ev("Dentist", "17:30 – 18:00", "#FF9F0A", false, false, "Smile Clinic, Indiranagar")]),
+                   ev("Dentist", "17:30 – 18:00", "#FF9F0A", false, false, "Dental clinic, 2nd floor")]),
         ("Tomorrow", [ev("Farmers market", "09:00 – 10:00", "#FF9F0A", false, false, nil)]),
         ("Monday 7 December", [ev("Quarterly business review", "11:00 – 12:30", "#5A9EFF", true, false, nil)])], access: .granted)
     s.render("Up next", "Up next", full(.upNext, UpNextView(model: upNext)))
@@ -156,7 +156,7 @@ import UniformTypeIdentifiers
                                   ("2026-12-03", "Yesterday", "Call notes with the vendor"),
                                   ("2026-12-01", "Tuesday 1 December", "Trip packing list")],
                            selected: "2026-12-04", words: 21)
-    s.render("Notes", "Notes", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("Ideas for the Q4 review\n\n- move pricing slide earlier\n- ask Riya for churn numbers\n- book room for Thursday")))))
+    s.render("Notes", "Notes", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("Ideas for the Q4 review\n\n- move pricing slide earlier\n- ask for the churn numbers\n- book room for Thursday")))))
     notes.days[0].preview = ""; notes.words = 0
     s.render("Notes", "Notes empty", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("")))))
 
@@ -164,7 +164,7 @@ import UniformTypeIdentifiers
                  ClipModel(kind: .text("Can we move the design sync to 3? I have a clash with the vendor call."), age: "5m"),
                  ClipModel(kind: .link(host: "developer.apple.com", path: "/documentation/swiftui"), age: "12m"),
                  ClipModel(kind: .file(name: "Q4 plan.pdf"), preview: NSWorkspace.shared.icon(for: .pdf), age: "1h"),
-                 ClipModel(kind: .text("Riya's number is in the shared doc."), age: "2h"),
+                 ClipModel(kind: .text("The number is in the shared doc."), age: "2h"),
                  ClipModel(kind: .link(host: "github.com", path: "/apple/swift/pulls"), age: "3h")]
     s.render("Clips", "Clips", full(.clips, ClipsView(clips: clips, enabled: true)))
     s.render("Clips", "Clips one", note: "a single clip: large, with the hint beside it",
