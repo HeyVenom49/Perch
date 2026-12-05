@@ -39,9 +39,21 @@ struct KitSheet: View {
                 ArtworkView(image: Samples.art, size: 84)
                 ArtworkView(image: nil, size: 84)
             }
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Up next").ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                    Text("3h 48m").ptype(.timer(20)).foregroundStyle(Ink.accentText)
+                    Text("Glass tile, large").ptype(.meta).foregroundStyle(Ink.tertiary)
+                }
+                .frame(width: 150, height: 84, alignment: .topLeading).glass()
+                Text("Small tile").ptype(.meta).foregroundStyle(Ink.secondary).glass(radius: 14)
+                ProgressRing(done: 0, total: 0)
+                ProgressRing(done: 2, total: 5)
+                ProgressRing(done: 5, total: 5)
+            }
         }
         .padding(28)
         .frame(width: 720, alignment: .leading)
-        .background(Ink.panel, in: NotchPanelShape())
+        .background { SlateWash().clipShape(NotchPanelShape()) }
     }
 }

@@ -12,4 +12,10 @@ import PerchUI
         }
         expect(abs(Ink.contrast(whiteAlpha: 1, on: (0, 0, 0)) - 21) < 0.01, "white on black is 21:1")
     }
+
+    suite("progress ring fraction") {
+        expectEqual(ProgressRing.fraction(done: 0, total: 0), 0)
+        expectEqual(ProgressRing.fraction(done: 2, total: 5), 0.4)
+        expectEqual(ProgressRing.fraction(done: 7, total: 5), 1)
+    }
 }
