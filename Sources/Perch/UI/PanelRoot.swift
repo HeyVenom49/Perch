@@ -82,7 +82,7 @@ struct PanelRoot: View {
         TimelineView(.periodic(from: .now, by: tick)) { ctx in
             PanelFrame(place: place, date: Format.homeDate(ctx.date),
                        height: place == .home ? nil : Place.today.height, notchGap: controller.notchWidth + 8,
-                       drawsBackground: false, wash: place == .home ? homeWash : nil,
+                       drawsBackground: false,
                        open: { controller.navigate(to: $0) }, settings: { controller.openSettings() }) {
                 let alert = alertModel(now: ctx.date)
                 let hasStrips = store.lastError != nil || alert != nil
@@ -118,12 +118,6 @@ struct PanelRoot: View {
             }
         }
         .onAppear { prompts.panelOpened() }   // daily Plan / Wrap up check on every open
-    }
-
-    /// Home takes a faint wash of the cover's colour while music plays (nil with "Colour from album art" off).
-    private var homeWash: Color? {
-        guard music.nowPlaying?.isPlaying == true else { return nil }
-        return CoverGlowView.palette(music: music, look: look)?.primary
     }
 
     @ViewBuilder private func screen(_ place: Place, now: Date) -> some View {

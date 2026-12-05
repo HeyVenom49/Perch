@@ -26,11 +26,6 @@ import UniformTypeIdentifiers
                          today: S.tasks, moreToday: 2, alert: nil, upNextThen: "Then 16:00, Standup")
     s.render("Home", "Home busy", note: "music, next meeting with Join and the one after, today's tasks", S.home(busy))
 
-    var washed = busy; washed.artwork = Samples.colourfulArt
-    s.render("Home", "Home wash", note: "colourful cover: a faint wash from the top-left corner",
-             Stage(height: 300) {
-                 PanelFrame(place: .home, date: S.date, wash: ArtPalette.palette(for: Samples.colourfulArt)?.primary) { HomeView(model: washed) }
-             })
 
     var empty = busy; empty.nowPlaying = nil; empty.artwork = nil
     empty.upNext = .noneToday(tomorrow: "Tomorrow 09:30, Standup"); empty.today = []; empty.moreToday = 0

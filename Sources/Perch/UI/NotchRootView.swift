@@ -13,6 +13,11 @@ struct NotchRootView: View {
         ZStack(alignment: .top) {
             NotchPanelShape(top: open ? 12 : 6, bottom: open ? 32 : 10)
                 .fill(Ink.panel)
+            // Open, the panel is slate: it arrives with the shape and is gone before the closed notch settles (pure black).
+            SlateWash()
+                .clipShape(NotchPanelShape(top: open ? 12 : 6, bottom: open ? 32 : 10))
+                .opacity(open ? 1 : 0)
+                .animation(open ? Feel.open : Feel.closeContent, value: open)
             if open || controller.closing {
                 // Closing: the content shrinks and fades with the shape, mirroring how it arrived.
                 PanelRoot()
