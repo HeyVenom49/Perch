@@ -22,103 +22,263 @@ public struct HomeActions {
     public init() {}
 }
 
-/// Home: Playing | Up next | Today, with an alert strip on top when something needs you.
+/// Home: a grid of glass tiles — Music | Up next, Today | Focus, Shelf and Clips — each a door to its page.
+/// Alert strips sit above the grid (snapshots; the app shows them above every place).
 public struct HomeView: View {
     let model: HomeModel
     let actions: HomeActions
     public init(model: HomeModel, actions: HomeActions = HomeActions()) { self.model = model; self.actions = actions }
 
+    static let gap: CGFloat = 10
+    static let row: CGFloat = 84
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let alert = model.alert { AlertStrip(alert: alert, actions: actions) }   // snapshots; the app shows it above every place
-            HStack(alignment: .top, spacing: 0) {
-                PlayingColumn(model: model, actions: actions).frame(width: 214, alignment: .topLeading)
-                ColumnDivider(height: 120)
-                UpNextColumn(state: model.upNext, then: model.upNextThen, actions: actions).frame(width: 150, alignment: .topLeading)
-                ColumnDivider(height: 120)
-                TodayColumn(rows: model.today, more: model.moreToday, dayHint: model.dayHint, actions: actions)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: 12) {
+            if let alert = model.alert { AlertStrip(alert: alert, actions: actions) }
+            GeometryReader { g in
+                let unit = (g.size.width - 2 * Self.gap) / 3.35
+                HStack(alignment: .top, spacing: Self.gap) {
+                    MusicTile(model: model, actions: actions).frame(width: unit * 1.35).frame(maxHeight: .infinity)
+                    VStack(spacing: Self.gap) {
+                        UpNextTile(state: model.upNext, then: model.upNextThen, actions: actions)
+                        FocusTile(focus: model.focus, actions: actions)
+                    }
+                    .frame(width: unit)
+                    VStack(spacing: Self.gap) {
+                        TodayTile(model: model, actions: actions)
+                        PeekTile(shelf: model.shelf, clips: model.clips, actions: actions)
+                    }
+                    .frame(width: unit)
+                }
+            }
+            .frame(height: 2 * Self.row + Self.gap)
+        }
+    }
+}
+
+/// A tile that opens a page when tapped anywhere its buttons don't cover.
+struct HomeTile<Content: View>: View {
+    let open: () -> Void
+    @ViewBuilder let content: Content
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .glass(radius: 18, padding: 12)
+            .contentShape(.rect(cornerRadius: 18))
+            .onTapGesture(perform: open)
+    }
+}
+
+struct MusicTile: View {
+    let model: HomeModel
+    let actions: HomeActions
+    var body: some View {
+        if let np = model.nowPlaying {
+            ZStack(alignment: .bottomLeading) {
+                // The cover fills the tile without setting its size.
+                Color.clear
+                    .overlay {
+                        if let art = model.artwork { Image(nsImage: art).resizable().aspectRatio(contentMode: .fill) }
+                        else { Ink.glassFill }
+                    }
+                    .clipped()
+                LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .lastTextBaseline) {
+                        Text(np.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(1)
+                        Spacer(minLength: 6)
+                        LevelBars(active: np.isPlaying, tint: ArtPalette.palette(for: model.artwork)?.primary ?? Ink.primary)
+                    }
+                    Text(np.artist).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
+                    if let p = np.progress { ProgressLine(progress: p, tint: Ink.primary).padding(.top, 6) }
+                    HStack(spacing: 22) {
+                        MediaButton(symbol: "backward.fill", action: actions.previous)
+                        MediaButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 17, action: actions.playPause)
+                        MediaButton(symbol: "forward.fill", action: actions.next)
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(12)
+            }
+            .clipShape(.rect(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+            .contentShape(.rect(cornerRadius: 18))
+            .onTapGesture { actions.open(.playing) }
+        } else {
+            HomeTile(open: { actions.open(.playing) }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle("Music") { actions.open(.playing) }
+                    Spacer(minLength: 0)
+                    Image(systemName: "music.note").font(.system(size: 22)).foregroundStyle(Ink.decorative)
+                    Text("Nothing playing").ptype(.body).foregroundStyle(Ink.secondary)
+                    TextButton("Open Music", action: actions.openMusic)
+                }
             }
         }
     }
 }
 
-struct PlayingColumn: View {
+struct UpNextTile: View {
+    let state: UpNextState
+    let then: String?
+    let actions: HomeActions
+    var body: some View {
+        HomeTile(open: { actions.open(.upNext) }) {
+            VStack(alignment: .leading, spacing: 3) {
+                switch state {
+                case .event(let e):
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Circle().fill(Color(hex: e.colorHex) ?? Ink.secondary).frame(width: 7, height: 7)
+                        Text(e.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(1)
+                    }
+                    HStack(alignment: .center, spacing: 6) {
+                        if e.isLive {
+                            Circle().fill(Ink.live).frame(width: 6, height: 6)
+                            Text("Now").ptype(.timer(20)).foregroundStyle(Ink.live)
+                        } else {
+                            Text(Format.countdown(e.relative)).ptype(.timer(20)).foregroundStyle(Ink.accentText).lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        Spacer(minLength: 4)
+                        if let url = e.joinURL { PillButton("Join", style: .prominent) { actions.join(url) } }
+                    }
+                    if let then { Text(then).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(1) }
+                case .noneToday(let tomorrow):
+                    Text("Up next").ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                    Text("No more meetings").ptype(.body).foregroundStyle(Ink.secondary)
+                    if let tomorrow { Text(tomorrow).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(1) }
+                case .access(.notDetermined):
+                    Text("Up next").ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                    Spacer(minLength: 0)
+                    PillButton("Show my calendar", action: actions.requestCalendar)
+                case .access:
+                    Text("Calendar access is off.").ptype(.meta).foregroundStyle(Ink.secondary)
+                    TextButton("Turn it on", action: actions.openPrivacy)
+                }
+            }
+        }
+    }
+}
+
+struct TodayTile: View {
     let model: HomeModel
     let actions: HomeActions
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // One column, two pages, each with its own title; the one showing leads.
-            HStack(spacing: 14) {
-                if model.focus.isActive {
-                    SectionTitle("Focus") { actions.open(.focus) }
-                    SectionTitle("Music") { actions.open(.playing) }
+        HomeTile(open: { actions.open(.today) }) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 10) {
+                    ProgressRing(done: model.todayDone, total: model.todayTotal, size: 30, lineWidth: 4, showsLabel: false)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Today").ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                        Text(model.todayTotal == 0 ? "No tasks" : "\(model.todayDone) of \(model.todayTotal) done")
+                            .ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
+                    }
+                }
+                Spacer(minLength: 0)
+                if let next = model.today.first {
+                    TaskLine(next) { actions.toggleTask(next.id) }
+                } else if let hint = model.dayHint {
+                    TextButton(hint, symbol: "sun.horizon") { actions.open(.today) }
                 } else {
-                    SectionTitle("Music") { actions.open(.playing) }
-                    SectionTitle("Focus") { actions.open(.focus) }
+                    Button(action: actions.addTask) { PlaceholderRow(symbol: "plus", text: "Add task").contentShape(.rect) }
+                        .buttonStyle(.plain)
                 }
-            }
-            if model.focus.isActive {
-                FocusBlock(focus: model.focus, actions: actions)
-                if let np = model.nowPlaying {
-                    HStack(spacing: 8) {
-                        ArtworkView(image: model.artwork, size: 28, radius: 6)
-                        Text(np.title).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Button(action: actions.playPause) {
-                            Image(systemName: np.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 11))
-                                .foregroundStyle(Ink.primary).frame(width: 20, height: 20).contentShape(.rect)
-                        }.buttonStyle(.plain)
-                    }
-                }
-            } else if let np = model.nowPlaying {
-                let tint = ArtPalette.palette(for: model.artwork)?.primary
-                HStack(alignment: .top, spacing: 14) {
-                    ArtworkView(image: model.artwork, size: 76)
-                        .shadow(color: (tint ?? .clear).opacity(0.45), radius: 14, y: 5)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(np.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(2)
-                        Text(np.artist).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
-                        Spacer(minLength: 6)
-                        if let p = np.progress {
-                            Capsule().fill(Ink.hairline).frame(height: 3)
-                                .overlay(alignment: .leading) {
-                                    GeometryReader { g in Capsule().fill(tint ?? Ink.secondary).frame(width: g.size.width * p, height: 3) }
-                                }
-                                .frame(height: 3)
-                        }
-                        HStack(spacing: 20) {
-                            MediaButton(symbol: "backward.fill", action: actions.previous)
-                            MediaButton(symbol: np.isPlaying ? "pause.fill" : "play.fill", size: 17, action: actions.playPause)
-                            MediaButton(symbol: "forward.fill", action: actions.next)
-                        }
-                        .padding(.top, 6)
-                    }
-                    .frame(height: 76)
-                }
-            } else {
-                Text("Nothing playing").ptype(.body).foregroundStyle(Ink.secondary)
-                TextButton("Open Music", action: actions.openMusic)
-            }
-            if !model.focus.isActive {
-                // Always one click from a focus session.
-                HStack(spacing: 8) {
-                    // The label opens the Focus page (the dial sets any length); Start begins right away.
-                    Button { actions.open(.focus) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "timer").font(.system(size: 12)).foregroundStyle(Ink.secondary)
-                            Text("Focus \(model.focus.idleLabel)").ptype(.meta).foregroundStyle(Ink.secondary)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Open Focus")
-                    Spacer(minLength: 4)
-                    PillButton("Start", symbol: "play.fill", action: actions.startFocus)
-                }
-                .padding(.top, 2)
             }
         }
+    }
+}
+
+struct FocusTile: View {
+    let focus: FocusModel
+    let actions: HomeActions
+    var body: some View {
+        HomeTile(open: { actions.open(.focus) }) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "timer").font(.system(size: 11)).foregroundStyle(Ink.secondary)
+                    Text("Focus").ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                }
+                Spacer(minLength: 0)
+                HStack(alignment: .center, spacing: 8) {
+                    if focus.isActive {
+                        Text(focus.display).ptype(.timer(22)).foregroundStyle(focus.lastMinute ? Ink.live : Ink.primary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 4)
+                        if focus.isFinished {
+                            PillButton("Done", style: .prominent, action: actions.stopFocus)
+                        } else {
+                            IconButton(symbol: focus.isPaused ? "play.fill" : "pause.fill",
+                                       label: focus.isPaused ? "Resume" : "Pause",
+                                       action: focus.isPaused ? actions.resumeFocus : actions.pauseFocus)
+                            IconButton(symbol: "stop.fill", label: "Stop", action: actions.stopFocus)
+                        }
+                    } else {
+                        Text(focus.idleLabel).ptype(.timer(18)).foregroundStyle(Ink.primary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        PillButton("Start", symbol: "play.fill", style: .prominent, action: actions.startFocus)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Small round glass button with a symbol (Focus tile controls).
+struct IconButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.primary)
+                .frame(width: 28, height: 28).background(Color.white.opacity(0.14), in: .circle).contentShape(.circle)
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+/// Shelf | Clips: two halves, each opening its page, with a count and a peek.
+struct PeekTile: View {
+    let shelf: HomePeek
+    let clips: HomePeek
+    let actions: HomeActions
+    var body: some View {
+        HStack(spacing: 0) {
+            half("Shelf", peek: shelf, empty: "tray") { actions.open(.shelf) }
+            Rectangle().fill(Ink.hairline).frame(width: 1).padding(.vertical, 10)
+            half("Clips", peek: clips, empty: "doc.on.clipboard") { actions.open(.clips) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Ink.glassFill, in: .rect(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ink.glassStroke, lineWidth: 1))
+    }
+
+    private func half(_ title: String, peek: HomePeek, empty symbol: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    Text(title).ptype(.sectionTitle).foregroundStyle(Ink.secondary)
+                    if peek.count > 0 { Text("\(peek.count)").ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary) }
+                }
+                Spacer(minLength: 0)
+                if peek.images.isEmpty {
+                    Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Ink.decorative)
+                } else {
+                    HStack(spacing: -8) {
+                        ForEach(Array(peek.images.enumerated()), id: \.offset) { _, img in
+                            Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+                                .frame(width: 26, height: 26).clipShape(.rect(cornerRadius: 6, style: .continuous))
+                                .shadow(color: .black.opacity(0.4), radius: 3)
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(title)")
     }
 }
 
@@ -132,92 +292,6 @@ struct MediaButton: View {
                 .frame(width: 22, height: 22).contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-}
-
-struct FocusBlock: View {
-    let focus: FocusModel
-    let actions: HomeActions
-    var body: some View {
-        HStack(spacing: 16) {
-            BezelDial(focus: focus, idleMinutes: 25, idleStopwatch: false, size: 96)
-            HStack(spacing: 8) {
-                if focus.isFinished {
-                    RoundButton("Done", prominent: true, size: 44, action: actions.stopFocus)
-                } else {
-                    RoundButton("Stop", size: 44, action: actions.stopFocus)
-                    RoundButton(focus.isPaused ? "Resume" : "Pause", prominent: true, size: 44,
-                                action: focus.isPaused ? actions.resumeFocus : actions.pauseFocus)
-                }
-            }
-        }
-    }
-}
-
-struct UpNextColumn: View {
-    let state: UpNextState
-    var then: String? = nil
-    let actions: HomeActions
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("Up next") { actions.open(.upNext) }
-            switch state {
-            case .event(let e):
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Circle().fill(Color(hex: e.colorHex) ?? Ink.secondary).frame(width: 7, height: 7)
-                        Text(e.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(2)
-                    }
-                    Text(e.timeRange).ptype(.meta).monospacedDigit().foregroundStyle(Ink.secondary)
-                    if e.isLive {
-                        HStack(spacing: 5) {
-                            Circle().fill(Ink.live).frame(width: 6, height: 6)
-                            Text("Now").ptype(.meta).foregroundStyle(Ink.live)
-                        }
-                    } else {
-                        Text(e.relative).ptype(.meta).foregroundStyle(Ink.tertiary)
-                    }
-                    if let url = e.joinURL {
-                        PillButton("Join", symbol: "video.fill", style: .prominent) { actions.join(url) }.padding(.top, 8)
-                    }
-                    if let then {
-                        Text(then).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
-                    }
-                }
-            case .noneToday(let tomorrow):
-                Text("No more meetings today").ptype(.body).foregroundStyle(Ink.secondary)
-                if let tomorrow { Text(tomorrow).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(2) }
-            case .access(.notDetermined):
-                Text("See your next meeting here, with a Join button.").ptype(.meta).foregroundStyle(Ink.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                PillButton("Show my calendar", action: actions.requestCalendar)
-            case .access:
-                Text("Calendar access is off.").ptype(.meta).foregroundStyle(Ink.secondary)
-                TextButton("Turn it on", action: actions.openPrivacy)
-            }
-        }
-    }
-}
-
-struct TodayColumn: View {
-    let rows: [TaskRowModel]
-    let more: Int
-    let dayHint: String?
-    let actions: HomeActions
-    private var hintSymbol: String { dayHint?.hasPrefix("Wrap") == true ? "moon" : "sun.horizon" }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Today") { actions.open(.today) }.padding(.bottom, 4)
-            if rows.isEmpty {
-                Text("Nothing left today").ptype(.body).foregroundStyle(Ink.secondary).frame(height: 26)
-            }
-            ForEach(rows) { r in TaskLine(r) { actions.toggleTask(r.id) } }
-            if let hint = dayHint { TextButton(hint, symbol: hintSymbol) { actions.open(.today) } }
-            Button(action: actions.addTask) { PlaceholderRow(symbol: "plus", text: "Add task").contentShape(.rect) }
-                .buttonStyle(.plain)
-            if more > 0 { TextButton("\(more) more") { actions.open(.today) } }
-        }
     }
 }
 
@@ -249,7 +323,8 @@ public struct AlertStrip: View {
             .buttonStyle(.plain).accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(Ink.fill, in: .rect(cornerRadius: 12, style: .continuous))
+        .background(Ink.glassFill, in: .rect(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Ink.glassStroke, lineWidth: 1))
     }
 }
 
@@ -275,6 +350,7 @@ public struct NoticeStrip: View {
             TextButton("Dismiss", action: dismiss)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(Ink.fill, in: .rect(cornerRadius: 12, style: .continuous))
+        .background(Ink.glassFill, in: .rect(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Ink.glassStroke, lineWidth: 1))
     }
 }

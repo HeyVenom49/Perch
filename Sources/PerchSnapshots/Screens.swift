@@ -22,14 +22,22 @@ import UniformTypeIdentifiers
 }
 
 @MainActor func renderAllScreens(into s: Snapshots) {
-    let busy = HomeModel(date: S.date, nowPlaying: S.song, artwork: Samples.art, focus: S.idleFocus, upNext: .event(S.meeting),
+    var busy = HomeModel(date: S.date, nowPlaying: S.song, artwork: Samples.art, focus: S.idleFocus, upNext: .event(S.meeting),
                          today: S.tasks, moreToday: 2, alert: nil, upNextThen: "Then 16:00, Standup")
+    busy.todayDone = 2; busy.todayTotal = 5
+    busy.shelf = HomePeek(count: 4, images: [NSWorkspace.shared.icon(for: .pdf), NSWorkspace.shared.icon(for: .png),
+                                             NSWorkspace.shared.icon(for: .folder)])
+    busy.clips = HomePeek(count: 6, images: [Samples.art].compactMap { $0 })
     s.render("Home", "Home busy", note: "music, next meeting with Join and the one after, today's tasks", S.home(busy))
 
 
     var empty = busy; empty.nowPlaying = nil; empty.artwork = nil
     empty.upNext = .noneToday(tomorrow: "Tomorrow 09:30, Standup"); empty.today = []; empty.moreToday = 0
+    empty.todayDone = 0; empty.todayTotal = 0; empty.shelf = HomePeek(); empty.clips = HomePeek()
     s.render("Home", "Home quiet", note: "nothing playing, no more meetings, nothing left", S.home(empty))
+
+    var silent = busy; silent.nowPlaying = nil; silent.artwork = nil
+    s.render("Home", "Home nothing playing", note: "music tile offers Open Music; the rest unchanged", S.home(silent))
 
     var noAccess = busy; noAccess.upNext = .access(.notDetermined)
     s.render("Home", "Home no calendar yet", S.home(noAccess))
@@ -39,7 +47,7 @@ import UniformTypeIdentifiers
     s.render("Home", "Home meeting now", S.home(live))
 
     var focusing = busy; focusing.focus = FocusModel(display: "18:42", isActive: true, isRunning: true, seconds: 1122, ends: "11:07")
-    s.render("Home", "Home focusing", note: "timer replaces the player; song shrinks to a row", S.home(focusing))
+    s.render("Home", "Home focusing", note: "Focus tile shows the live timer with pause and stop", S.home(focusing))
 
     var long = busy
     long.nowPlaying = NowPlayingModel(title: "Symphony No. 9 in D minor, Op. 125 \"Choral\": IV. Presto", artist: "Berliner Philharmoniker, Herbert von Karajan", isPlaying: true, progress: 0.7)

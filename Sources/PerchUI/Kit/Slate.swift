@@ -30,8 +30,9 @@ public struct ProgressRing: View {
     let total: Int
     let size: CGFloat
     let lineWidth: CGFloat
-    public init(done: Int, total: Int, size: CGFloat = 48, lineWidth: CGFloat = 5) {
-        self.done = done; self.total = total; self.size = size; self.lineWidth = lineWidth
+    let showsLabel: Bool
+    public init(done: Int, total: Int, size: CGFloat = 48, lineWidth: CGFloat = 5, showsLabel: Bool = true) {
+        self.done = done; self.total = total; self.size = size; self.lineWidth = lineWidth; self.showsLabel = showsLabel
     }
 
     /// 0…1; an empty day is an empty ring.
@@ -46,7 +47,7 @@ public struct ProgressRing: View {
             Circle().trim(from: 0, to: Self.fraction(done: done, total: total))
                 .stroke(Ink.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            if total > 0 {
+            if showsLabel && total > 0 {
                 Text("\(done)/\(total)").ptype(.itemTitle).monospacedDigit().foregroundStyle(Ink.primary)
                     .minimumScaleFactor(0.6).lineLimit(1).padding(lineWidth + 2)
             }

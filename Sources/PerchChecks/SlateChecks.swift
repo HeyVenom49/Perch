@@ -33,4 +33,12 @@ import PerchCore
         let none = TaskRowModel.todayProgress([], today: today)
         expectEqual(none.done, 0); expectEqual(none.total, 0)
     }
+
+    suite("compact countdown for the Up next tile") {
+        expectEqual(Format.countdown("In 3 h 48 min"), "3h 48m")
+        expectEqual(Format.countdown("In 25 min"), "25m")
+        expectEqual(Format.countdown("In 1 h"), "1h")
+        expectEqual(Format.countdown("All day"), "All day")
+        expectEqual(Format.countdown("Tomorrow 09:30"), "Tomorrow 09:30")
+    }
 }

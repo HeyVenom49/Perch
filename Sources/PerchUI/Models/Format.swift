@@ -24,6 +24,14 @@ public enum Format {
         return r == 0 ? "\(h) h" : "\(h) h \(r) min"
     }
 
+    /// The Up next tile's countdown: "In 3 h 48 min" → "3h 48m". Anything that isn't "In …" stays as it is.
+    public static func countdown(_ relative: String) -> String {
+        guard relative.hasPrefix("In ") else { return relative }
+        return String(relative.dropFirst(3))
+            .replacingOccurrences(of: " min", with: "m")
+            .replacingOccurrences(of: " h", with: "h")
+    }
+
     /// Chart label: "45m", "1h", "1h 35"; empty for nothing.
     public static func shortFocus(minutes m: Int) -> String {
         guard m > 0 else { return "" }
