@@ -5,16 +5,18 @@ import PerchCore
 /// The two accent colours of a cover (PerchCore.CoverPalette), read once per image and cached.
 /// nil for colourless covers.
 @MainActor public enum ArtPalette {
-    private static var cache: [ObjectIdentifier: (primary: Color, secondary: Color)?] = [:]
+    /// Keyed by the image itself, held weakly: an entry goes when its image does. (An ObjectIdentifier key
+    /// outlived its image, so a new cover at a reused address got the previous cover's palette.)
+    private final class Entry { let value: (primary: Color, secondary: Color)?; init(_ v: (primary: Color, secondary: Color)?) { value = v } }
+    private static let cache = NSMapTable<NSImage, Entry>(keyOptions: [.weakMemory, .objectPointerPersonality],
+                                                          valueOptions: .strongMemory)
     private static let side = 16
 
     public static func palette(for image: NSImage?) -> (primary: Color, secondary: Color)? {
         guard let image else { return nil }
-        let key = ObjectIdentifier(image)
-        if let hit = cache[key] { return hit }
+        if let hit = cache.object(forKey: image) { return hit.value }
         let result = compute(image)
-        if cache.count > 64 { cache.removeAll() }
-        cache[key] = result
+        cache.setObject(Entry(result), forKey: image)
         return result
     }
 
