@@ -13,6 +13,12 @@ public extension TaskRowModel {
         let open = TaskQueries.today(tasks, today: today).filter { !$0.isDone }
         return (open.prefix(limit).map { TaskRowModel(task: $0, today: today) }, max(0, open.count - limit))
     }
+
+    /// Done out of total for today's list (open tasks due by today plus tasks finished today).
+    static func todayProgress(_ tasks: [TaskItem], today: DayKey) -> (done: Int, total: Int) {
+        let all = TaskQueries.today(tasks, today: today)
+        return (all.filter(\.isDone).count, all.count)
+    }
 }
 
 public extension EventModel {

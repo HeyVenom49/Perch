@@ -130,11 +130,24 @@ public struct HomeModel {
     public var dayHint: String?
     /// The meeting after the next one today: "Then 16:00, Standup".
     public var upNextThen: String?
+    /// Today's progress for the Home ring.
+    public var todayDone = 0
+    public var todayTotal = 0
+    /// Peeks for the Home Shelf | Clips tile.
+    public var shelf = HomePeek()
+    public var clips = HomePeek()
     public init(date: String, nowPlaying: NowPlayingModel?, artwork: NSImage?, focus: FocusModel, upNext: UpNextState,
                 today: [TaskRowModel], moreToday: Int, alert: AlertModel?, dayHint: String? = nil, upNextThen: String? = nil) {
         self.date = date; self.nowPlaying = nowPlaying; self.artwork = artwork; self.focus = focus; self.upNext = upNext
         self.today = today; self.moreToday = moreToday; self.alert = alert; self.dayHint = dayHint; self.upNextThen = upNextThen
     }
+}
+
+/// A count and up to three small images (file icons, clip thumbnails) for a Home tile.
+public struct HomePeek {
+    public var count: Int
+    public var images: [NSImage]
+    public init(count: Int = 0, images: [NSImage] = []) { self.count = count; self.images = Array(images.prefix(3)) }
 }
 
 public struct WeekDayModel: Identifiable, Equatable, Sendable {

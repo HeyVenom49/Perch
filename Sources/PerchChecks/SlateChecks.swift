@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import PerchUI
+import PerchCore
 
 /// Slate and glass look: tokens, contrast, kit pieces.
 @MainActor func runSlateChecks() {
@@ -17,5 +18,19 @@ import PerchUI
         expectEqual(ProgressRing.fraction(done: 0, total: 0), 0)
         expectEqual(ProgressRing.fraction(done: 2, total: 5), 0.4)
         expectEqual(ProgressRing.fraction(done: 7, total: 5), 1)
+    }
+
+    suite("today progress") {
+        func task(_ day: String, done: Bool, order: Double) -> TaskItem {
+            TaskItem(title: "t\(Int(order))", day: DayKey(string: day), isDone: done,
+                     completedAt: done ? local("\(day) 09:00") : nil, createdAt: local("2026-12-01 09:00"), order: order)
+        }
+        let today = DayKey(string: "2026-12-04")!
+        let tasks = [task("2026-12-04", done: true, order: 1), task("2026-12-04", done: false, order: 2),
+                     task("2026-12-04", done: false, order: 3), task("2026-12-03", done: true, order: 4)]
+        let p = TaskRowModel.todayProgress(tasks, today: today)
+        expectEqual(p.done, 1); expectEqual(p.total, 3)
+        let none = TaskRowModel.todayProgress([], today: today)
+        expectEqual(none.done, 0); expectEqual(none.total, 0)
     }
 }

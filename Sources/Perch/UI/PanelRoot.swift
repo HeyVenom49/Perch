@@ -193,9 +193,14 @@ struct PanelRoot: View {
         case .wrapUp: "Wrap up"
         case nil: nil
         }
-        return HomeModel(date: Format.homeDate(now), nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
-                         upNext: upNextState(now: now), today: rows, moreToday: more, alert: nil, dayHint: hint,
-                         upNextThen: upNextThen(now: now))
+        var m = HomeModel(date: Format.homeDate(now), nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
+                          upNext: upNextState(now: now), today: rows, moreToday: more, alert: nil, dayHint: hint,
+                          upNextThen: upNextThen(now: now))
+        (m.todayDone, m.todayTotal) = TaskRowModel.todayProgress(store.data.tasks, today: store.today)
+        m.shelf = HomePeek(count: shelf.items.count, images: shelf.items.prefix(3).compactMap { shelf.icon(for: $0) })
+        let clipItems = clips.enabled ? clips.history.items : []
+        m.clips = HomePeek(count: clipItems.count, images: clipItems.compactMap { clips.thumbnails[$0.id] })
+        return m
     }
 
     private func upNextState(now: Date) -> UpNextState {
