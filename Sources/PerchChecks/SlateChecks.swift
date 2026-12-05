@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 import PerchUI
 import PerchCore
 
@@ -48,5 +49,25 @@ import PerchCore
         expectEqual(Format.noteTitleRange(""), NSRange(location: 0, length: 0))
         expectEqual(Format.noteTitleRange("\nSecond"), NSRange(location: 0, length: 0), "blank first line: no title")
         expectEqual(Format.noteTitleRange("Café ☕️ plan\nx").length, ("Café ☕️ plan" as NSString).length, "UTF-16 length")
+    }
+
+    suite("review: song title readable on a white cover") {
+        // The title's baseline sits about 62% down the music tile; the scrim must darken a white cover enough there.
+        let a = HomeView.scrimAlpha(at: 0.62)
+        let bg = (255 * (1 - a), 255 * (1 - a), 255 * (1 - a))
+        expect(Ink.contrast(whiteAlpha: Ink.Level.secondary, on: bg) >= 4.5, "artist on white cover \(Ink.contrast(whiteAlpha: Ink.Level.secondary, on: bg))")
+    }
+    suite("review: offline Shelf text stays readable") {
+        expect(Ink.contrastOnBlack(Ink.Level.tertiary * ShelfView.textDimming(offline: true)) >= 4.5)
+    }
+    suite("review: Home music bars are plain (Home tiles are slate)") {
+        let img = NSImage(size: NSSize(width: 16, height: 16))
+        img.lockFocus(); NSColor.systemRed.setFill(); NSRect(x: 0, y: 0, width: 16, height: 16).fill(); img.unlockFocus()
+        expect(HomeView.musicBarTint(for: img) == Ink.primary)
+    }
+    suite("review: Today tile keeps the daily nudge") {
+        expectEqual(HomeView.todaySubtitle(done: 2, total: 5, hint: nil), "2 of 5 done")
+        expectEqual(HomeView.todaySubtitle(done: 0, total: 0, hint: nil), "No tasks")
+        expectEqual(HomeView.todaySubtitle(done: 2, total: 5, hint: "Plan my day"), "Plan my day")
     }
 }

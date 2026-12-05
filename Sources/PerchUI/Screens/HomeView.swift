@@ -32,6 +32,22 @@ public struct HomeView: View {
     static let gap: CGFloat = 10
     static let row: CGFloat = 84
 
+    /// Black scrim over the cover at `t` (0 top … 1 bottom of the music tile).
+    /// Clear down to 20%, 0.7 by the middle, 0.88 at the bottom, so the title stays readable on a white cover.
+    public static func scrimAlpha(at t: Double) -> Double {
+        if t <= 0.2 { return 0 }
+        if t <= 0.5 { return 0.7 * (t - 0.2) / 0.3 }
+        return 0.7 + 0.18 * (min(t, 1) - 0.5) / 0.5
+    }
+    static let scrimStops: [Gradient.Stop] = [0.2, 0.5, 1].map { .init(color: .black.opacity(scrimAlpha(at: $0)), location: $0) }
+    /// Colour of the live bars on the Home music tile: plain, since Home tiles are slate (album colour stays on the notch and Music page).
+    public static func musicBarTint(for art: NSImage?) -> Color { Ink.primary }
+    /// The Today tile's line under "Today": the daily Plan / Wrap up nudge while it's waiting, else progress.
+    public static func todaySubtitle(done: Int, total: Int, hint: String?) -> String {
+        if let hint { return hint }
+        return total == 0 ? "No tasks" : "\(done) of \(total) done"
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let alert = model.alert { AlertStrip(alert: alert, actions: actions) }
@@ -58,6 +74,7 @@ public struct HomeView: View {
 
 /// A tile that opens a page when tapped anywhere its buttons don't cover.
 struct HomeTile<Content: View>: View {
+    let title: String
     let open: () -> Void
     @ViewBuilder let content: Content
     var body: some View {
@@ -66,6 +83,17 @@ struct HomeTile<Content: View>: View {
             .glass(radius: 18, padding: 12)
             .contentShape(.rect(cornerRadius: 18))
             .onTapGesture(perform: open)
+            .openable(title, open)
+    }
+}
+
+extension View {
+    /// VoiceOver and keyboard users can open the tile's page too (a tap gesture alone isn't exposed).
+    func openable(_ title: String, _ open: @escaping () -> Void) -> some View {
+        accessibilityElement(children: .contain)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Open \(title)", open)
     }
 }
 
@@ -82,12 +110,12 @@ struct MusicTile: View {
                         else { Ink.glassFill }
                     }
                     .clipped()
-                LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(stops: HomeView.scrimStops, startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .lastTextBaseline) {
                         Text(np.title).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(1)
                         Spacer(minLength: 6)
-                        LevelBars(active: np.isPlaying, tint: ArtPalette.palette(for: model.artwork)?.primary ?? Ink.primary)
+                        LevelBars(active: np.isPlaying, tint: HomeView.musicBarTint(for: model.artwork))
                     }
                     Text(np.artist).ptype(.meta).foregroundStyle(Ink.secondary).lineLimit(1)
                     if let p = np.progress { ProgressLine(progress: p, tint: Ink.primary).padding(.top, 6) }
@@ -104,8 +132,9 @@ struct MusicTile: View {
             .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
             .contentShape(.rect(cornerRadius: 18))
             .onTapGesture { actions.open(.playing) }
+            .openable("Music", { actions.open(.playing) })
         } else {
-            HomeTile(open: { actions.open(.playing) }) {
+            HomeTile(title: "Music", open: { actions.open(.playing) }) {
                 VStack(alignment: .leading, spacing: 6) {
                     SectionTitle("Music") { actions.open(.playing) }
                     Spacer(minLength: 0)
@@ -123,7 +152,7 @@ struct UpNextTile: View {
     let then: String?
     let actions: HomeActions
     var body: some View {
-        HomeTile(open: { actions.open(.upNext) }) {
+        HomeTile(title: "Up next", open: { actions.open(.upNext) }) {
             VStack(alignment: .leading, spacing: 3) {
                 switch state {
                 case .event(let e):
@@ -164,21 +193,23 @@ struct TodayTile: View {
     let model: HomeModel
     let actions: HomeActions
     var body: some View {
-        HomeTile(open: { actions.open(.today) }) {
+        HomeTile(title: "Today", open: { actions.open(.today) }) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 10) {
                     ProgressRing(done: model.todayDone, total: model.todayTotal, size: 30, lineWidth: 4, showsLabel: false)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Today").ptype(.sectionTitle).foregroundStyle(Ink.secondary)
-                        Text(model.todayTotal == 0 ? "No tasks" : "\(model.todayDone) of \(model.todayTotal) done")
-                            .ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
+                        let line = HomeView.todaySubtitle(done: model.todayDone, total: model.todayTotal, hint: model.dayHint)
+                        if let hint = model.dayHint {
+                            TextButton(line, symbol: hint.hasPrefix("Wrap") ? "moon" : "sun.horizon") { actions.open(.today) }
+                        } else {
+                            Text(line).ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
+                        }
                     }
                 }
                 Spacer(minLength: 0)
                 if let next = model.today.first {
                     TaskLine(next) { actions.toggleTask(next.id) }
-                } else if let hint = model.dayHint {
-                    TextButton(hint, symbol: "sun.horizon") { actions.open(.today) }
                 } else {
                     Button(action: actions.addTask) { PlaceholderRow(symbol: "plus", text: "Add task").contentShape(.rect) }
                         .buttonStyle(.plain)
@@ -192,7 +223,7 @@ struct FocusTile: View {
     let focus: FocusModel
     let actions: HomeActions
     var body: some View {
-        HomeTile(open: { actions.open(.focus) }) {
+        HomeTile(title: "Focus", open: { actions.open(.focus) }) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: "timer").font(.system(size: 11)).foregroundStyle(Ink.secondary)

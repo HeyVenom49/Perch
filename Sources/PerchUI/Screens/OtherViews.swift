@@ -246,6 +246,9 @@ public struct ShelfView: View {
     }
 
     static let columns = 5
+    /// How much an offline file's tile dims its text.
+    /// Offline files dim only their icon; their text is already tertiary, the faintest readable level.
+    public static func textDimming(offline: Bool) -> Double { 1 }
 }
 
 /// The tile after the last file while the first row has room, inviting more.
@@ -281,7 +284,6 @@ struct ShelfTile: View {
         .frame(maxWidth: .infinity).frame(height: 126, alignment: .top)
         .background(Ink.glassFill, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ink.glassStroke, lineWidth: 1))
-        .opacity(item.offline ? 0.7 : 1)
         .contentShape(.rect)
     }
 }
