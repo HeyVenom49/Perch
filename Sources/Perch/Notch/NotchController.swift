@@ -115,12 +115,17 @@ struct LiveEarsView: View {
     }
 
     /// Opens the panel on the welcome (Settings → "Show welcome again").
+    /// The welcome's place, kept while the panel closes and reopens (a permission prompt takes focus).
+    var welcome = WelcomeFlow()
+
     func showWelcome() {
+        welcome.restart()
         showingWelcome = true
         open()
     }
 
     func finishWelcome() {
+        welcome.restart()
         UserDefaults.standard.set(true, forKey: "welcome.done")
         withAnimation(Self.spring) { showingWelcome = false }
         if isOpen { layoutOpen() }

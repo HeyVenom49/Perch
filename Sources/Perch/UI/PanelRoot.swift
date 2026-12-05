@@ -19,7 +19,6 @@ struct PanelRoot: View {
     @AppStorage("tasks.mode") private var mode = "day"
     @Environment(RemindersSync.self) private var reminders
     @ViewState private var notesDay: DayKey?
-    @ViewState private var welcomeStep = 0
     @ViewState private var homeBodyHeight: CGFloat = 0
     @ViewState private var stripsHeight: CGFloat = 0
     @ViewState private var welcomeChoices: [String: Bool] = [:]
@@ -40,15 +39,15 @@ struct PanelRoot: View {
         ]
         var a = WelcomeActions()
         a.toggle = { id in welcomeChoices[id] = !(welcomeChoices[id] ?? false) }
-        a.back = { withAnimation(.easeOut(duration: 0.18)) { welcomeStep = max(0, welcomeStep - 1) } }
+        a.back = { withAnimation(.easeOut(duration: 0.18)) { controller.welcome.back() } }
         a.next = {
-            if welcomeStep == 2 { applyWelcomeChoices() }
-            withAnimation(.easeOut(duration: 0.18)) { welcomeStep = min(3, welcomeStep + 1) }
+            if controller.welcome.step == 2 { applyWelcomeChoices() }
+            withAnimation(.easeOut(duration: 0.18)) { controller.welcome.next() }
         }
-        a.finish = { welcomeStep = 0; controller.finishWelcome() }
+        a.finish = { controller.finishWelcome() }
         return PanelFrame(place: .home, date: Format.homeDate(Date()), height: Place.today.height, notchGap: controller.notchWidth + 8,
                           drawsBackground: false, showsNavigation: false) {
-            WelcomeView(step: welcomeStep, features: features, actions: a)
+            WelcomeView(step: controller.welcome.step, features: features, actions: a)
         }
         .onAppear(perform: seedWelcomeChoices)
         .environment(\.perchTextScale, AppSettings.shared.panel.textScale)
@@ -56,7 +55,8 @@ struct PanelRoot: View {
 
     /// The switches start from what's set now, so replaying the welcome never turns anything off by surprise.
     private func seedWelcomeChoices() {
-        welcomeStep = 0
+        // Reopened mid-way (a permission prompt took focus): keep the person's place and switches.
+        guard controller.welcome.seedsChoices else { return }
         welcomeChoices = ["calendar": calendar.access != .denied, "music": music.controlsEnabled,
                           "clips": clips.enabled, "reminders": reminders.enabled]
     }

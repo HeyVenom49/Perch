@@ -1,5 +1,6 @@
 import Foundation
 import PerchCore
+import PerchUI
 
 @MainActor func runPermissionChecks() {
     suite("player permission") {
@@ -31,5 +32,21 @@ import PerchCore
         expectEqual(PlayerPermission.onSong(current: .notAsked, settled: true, controlsOn: true), .read, "already asked once: don't nag")
         expectEqual(PlayerPermission.onSong(current: .denied, settled: true, controlsOn: true), .read, "notice an allow in System Settings")
         expectEqual(PlayerPermission.onSong(current: nil, settled: false, controlsOn: false), .read, "controls off: never ask")
+    }
+
+    suite("welcome keeps its place") {
+        var f = WelcomeFlow()
+        expect(f.seedsChoices, "fresh welcome seeds the switches")
+        f.next(); f.next()
+        expectEqual(f.step, 2)
+        expect(!f.seedsChoices, "reopening mid-way keeps the person's switches")
+        f.next(); f.next()
+        expectEqual(f.step, WelcomeFlow.last, "never past the last step")
+        f.back()
+        expectEqual(f.step, 2)
+        f.restart()
+        expectEqual(f.step, 0)
+        f.back()
+        expectEqual(f.step, 0, "never before the first step")
     }
 }
