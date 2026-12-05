@@ -78,6 +78,8 @@ public struct SettingsState {
     public var leadMinutes: Binding<Int> = .constant(1)
     public var musicControls: Binding<Bool> = .constant(true)
     public var braveConnected = false
+    /// Perch's Brave extension folder, when it's in place (drag source and "Copy location").
+    public var braveExtensionFolder: URL?
     public var clips: Binding<Bool> = .constant(true)
     public var coverColour: Binding<Bool> = .constant(true)
     public var visualiser: Binding<Bool> = .constant(false)
@@ -98,7 +100,8 @@ public struct SettingsActions {
     public var removeLink: (String) -> Void = { _ in }
     public var refreshCalendars: () -> Void = {}
     public var openAudioPrivacy: () -> Void = {}
-    public var showBraveFolder: () -> Void = {}
+    public var openBraveExtensions: () -> BraveOpenResult = { .opened }
+    public var copyBraveFolderPath: () -> Void = {}
     public var copy: (String) -> Void = { _ in }
     public var clearClips: () -> Void = {}
     public var export: () -> Void = {}
@@ -304,16 +307,7 @@ public struct SettingsScreen: View {
                 Text("Shows YouTube and other sites playing in Brave.")
             }
             if !state.braveConnected {
-                VStack(alignment: .leading, spacing: 6) {
-                    Step(1, "Open brave://extensions and switch on Developer mode.")
-                    Step(2, "Click Load unpacked and choose Perch's extension folder.")
-                    Step(3, "Reload any tab that's already playing.")
-                }
-                .padding(.vertical, 2)
-                HStack {
-                    Button("Copy “brave://extensions”") { actions.copy("brave://extensions") }
-                    Button("Show extension folder", action: actions.showBraveFolder)
-                }
+                BraveSetup(folder: state.braveExtensionFolder, actions: actions)
             }
         } header: { Text("Brave") }
     }
@@ -420,6 +414,67 @@ private struct ButtonRow: View {
         } label: {
             Text(detail)
         }
+    }
+}
+
+/// What happened when Perch tried to open Brave's extensions page.
+public enum BraveOpenResult: Sendable { case opened, copiedAddress, notInstalled }
+
+/// Setting up Perch for Brave: open the page, switch on Developer mode, drag the extension onto it.
+private struct BraveSetup: View {
+    let folder: URL?
+    let actions: SettingsActions
+    @ViewState private var result: BraveOpenResult?
+    @ViewState private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Step(1, "Open Brave's extensions page.")
+                Button("Open Brave's extensions page") { result = actions.openBraveExtensions() }
+                    .padding(.leading, 26)
+                switch result {
+                case .copiedAddress?: Caption("Copied brave://extensions — paste it into Brave's address bar.").padding(.leading, 26)
+                case .notInstalled?: Caption("Brave isn't installed.", error: true).padding(.leading, 26)
+                default: EmptyView()
+                }
+            }
+            Step(2, "Turn on Developer mode (top right of that page).")
+            VStack(alignment: .leading, spacing: 6) {
+                Step(3, "Drag this onto the page:")
+                if let folder {
+                    HStack(spacing: 12) {
+                        ExtensionTile().onDrag { NSItemProvider(object: folder as NSURL) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button(copied ? "Copied" : "Copy location") { actions.copyBraveFolderPath(); copied = true }
+                            Caption("or click Load unpacked, press ⌘⇧G, paste, Return")
+                        }
+                    }
+                    .padding(.leading, 26)
+                } else {
+                    Caption("Perch couldn't prepare the extension. Quit and reopen Perch, then try again.", error: true)
+                        .padding(.leading, 26)
+                }
+            }
+            Step(4, "Reload any tab that's already playing.")
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// The draggable "Perch for Brave" tile.
+private struct ExtensionTile: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "puzzlepiece.extension.fill").font(.system(size: 18)).foregroundStyle(.tint)
+            Text("Perch for Brave").font(.system(size: 12, weight: .semibold))
+            Image(systemName: "hand.draw").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12).frame(height: 40)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+        .help("Drag onto brave://extensions")
+        .accessibilityLabel("Perch for Brave extension. Drag onto Brave's extensions page.")
     }
 }
 

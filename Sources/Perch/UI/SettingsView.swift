@@ -87,7 +87,7 @@ struct SettingsView: View {
         a.openAudioPrivacy = {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
         }
-        a.showBraveFolder = { NSWorkspace.shared.activateFileViewerSelecting([BrowserBridge.extensionFolder]) }
+        // Brave setup actions are wired in Task 2.
         a.copy = { text in
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)

@@ -250,5 +250,8 @@ import UniformTypeIdentifiers
     noted.visualiser = .constant(true)
     noted.visualiserNote = "Perch can't hear your Mac's audio. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording."
     s.renderWindow("Settings", "Settings music with note", dark: true, SettingsScreen(pane: .constant(.music), state: noted))
+    var brave = st; brave.braveExtensionFolder = URL(fileURLWithPath: "/tmp/BraveExtension")
+    s.renderWindow("Settings", "Settings music brave", dark: true, SettingsScreen(pane: .constant(.music), state: brave))
+    s.renderWindow("Settings", "Settings music brave no folder", dark: true, SettingsScreen(pane: .constant(.music), state: st))
     s.renderWindow("Settings", "Settings general light", dark: false, SettingsScreen(pane: .constant(.general), state: st))
 }
