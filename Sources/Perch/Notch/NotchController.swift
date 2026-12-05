@@ -30,10 +30,11 @@ struct LiveEarsView: View {
     @Environment(NotchController.self) private var controller
     @Environment(MusicController.self) private var music
     @Environment(AudioLevels.self) private var audio
+    @Environment(LookStore.self) private var look
 
     var body: some View {
         if let model = controller.ears.model(music: music, audio: audio) {
-            EarsView(model: model, earWidth: NotchController.earWidth)
+            EarsView(model: model, earWidth: NotchController.earWidth, coverColour: look.settings.coverColour)
         }
     }
 }

@@ -13,8 +13,15 @@ public struct EarsView: View {
     let model: EarsModel
     let earWidth: CGFloat
     let animate: Bool
-    public init(model: EarsModel, earWidth: CGFloat = 80, animate: Bool = true) {
-        self.model = model; self.earWidth = earWidth; self.animate = animate
+    let coverColour: Bool
+    /// `coverColour`: the "Colour from album art" setting; off keeps the bars plain white.
+    public init(model: EarsModel, earWidth: CGFloat = 80, animate: Bool = true, coverColour: Bool = true) {
+        self.model = model; self.earWidth = earWidth; self.animate = animate; self.coverColour = coverColour
+    }
+
+    /// The music bars' colour: the cover's palette primary, or plain when the setting is off or there's no colour.
+    public static func barTint(for art: NSImage?, coverColour: Bool) -> Color {
+        coverColour ? ArtPalette.palette(for: art)?.primary ?? Ink.primary : Ink.primary
     }
     public var body: some View {
         HStack(spacing: 0) {
@@ -45,7 +52,7 @@ public struct EarsView: View {
                     Text(text).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(last ? Ink.live : (paused ? Ink.secondary : Ink.primary))
                 case .music(let art, let playing, let levels):
-                    LevelBars(active: playing && animate, tint: ArtPalette.palette(for: art)?.primary ?? Ink.primary, levels: levels,
+                    LevelBars(active: playing && animate, tint: Self.barTint(for: art, coverColour: coverColour), levels: levels,
                               tintFade: animate)
                 case .charging(let percent):
                     Text("\(percent)%").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()

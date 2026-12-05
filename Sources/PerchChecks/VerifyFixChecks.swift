@@ -29,6 +29,14 @@ import PerchUI
         expectEqual(wrong, 0, "covers given another cover's palette")
     }
 
+    suite("ear bars: plain with Colour from album art off") {
+        let img = NSImage(size: NSSize(width: 16, height: 16))
+        img.lockFocus(); NSColor.systemRed.setFill(); NSRect(x: 0, y: 0, width: 16, height: 16).fill(); img.unlockFocus()
+        expect(EarsView.barTint(for: img, coverColour: true) != Ink.primary, "colourful cover tints the bars")
+        expect(EarsView.barTint(for: img, coverColour: false) == Ink.primary, "setting off: plain bars")
+        expect(EarsView.barTint(for: nil, coverColour: true) == Ink.primary, "no cover: plain bars")
+    }
+
     suite("live levels: published while a stop is pending, not during a bare probe") {
         func gate(silent: Bool = false, wanted: Bool = true, probing: Bool = false, suspended: Bool = false) -> Bool {
             LevelsGate.publishes(silent: silent, wanted: wanted, probing: probing, suspended: suspended)

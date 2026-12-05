@@ -174,11 +174,11 @@ import UniformTypeIdentifiers
     s.render("Insights", "Insights", full(.insights, InsightsView(model: insights)))
 }
 
-@MainActor func closedNotch(_ ears: EarsModel, glow: Color? = nil, breathing: Bool = true) -> some View {
+@MainActor func closedNotch(_ ears: EarsModel, glow: Color? = nil, breathing: Bool = true, coverColour: Bool = true) -> some View {
     Stage(height: 110) {
         // Light from the cover, behind the notch and spilling out below it.
         NotchGlow(color: glow, width: 204 + 160, breathing: breathing).offset(y: 20).frame(maxHeight: .infinity, alignment: .top)
-        EarsView(model: ears, animate: false)
+        EarsView(model: ears, animate: false, coverColour: coverColour)
             .frame(width: 204 + 160, height: 32)
             .background(Ink.panel, in: NotchPanelShape(top: 6, bottom: 10))
     }
@@ -191,6 +191,8 @@ import UniformTypeIdentifiers
     let glow = ArtPalette.palette(for: Samples.colourfulArt)
     s.render("Beside the notch", "Ears music glow", note: "soft light from the cover, below the notch",
              closedNotch(.music(artwork: Samples.colourfulArt, playing: true, levels: [0.3, 0.9, 0.5]), glow: glow?.primary))
+    s.render("Beside the notch", "Ears music colour off", note: "Colour from album art off: white bars, no glow",
+             closedNotch(.music(artwork: Samples.colourfulArt, playing: true, levels: [0.3, 0.9, 0.5]), coverColour: false))
     s.render("Beside the notch", "Ears music no art", note: "no cover: white bars, no glow",
              closedNotch(.music(artwork: nil, playing: true, levels: nil)))
     s.render("Beside the notch", "Ears charging", closedNotch(.charging(percent: 82)))

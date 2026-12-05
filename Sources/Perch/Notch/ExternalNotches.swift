@@ -56,7 +56,7 @@ import PerchUI
             let panel = NotchPanel()
             let controller = controller
             let host = FirstMouseHostingView(rootView: AnyView(
-                ExternalNotchView().environment(controller).environment(music).environment(audio)
+                ExternalNotchView().environment(controller).environment(music).environment(audio).environment(look)
             ))
             host.sizingOptions = []
             host.onPointerEntered = { controller.pointerEntered() }
