@@ -88,7 +88,7 @@ struct SettingsView: View {
         a.openAudioPrivacy = {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
         }
-        a.openBraveExtensions = { BrowserBridge.openExtensionsPage() }
+        a.openBraveExtensions = { done in BrowserBridge.openExtensionsPage(completion: done) }
         a.copyBraveFolderPath = {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(BrowserBridge.extensionFolder.path, forType: .string)

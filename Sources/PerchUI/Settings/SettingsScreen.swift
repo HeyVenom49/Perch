@@ -100,7 +100,8 @@ public struct SettingsActions {
     public var removeLink: (String) -> Void = { _ in }
     public var refreshCalendars: () -> Void = {}
     public var openAudioPrivacy: () -> Void = {}
-    public var openBraveExtensions: () -> BraveOpenResult = { .opened }
+    /// Opens Brave's extensions page; calls back on the main thread when done.
+    public var openBraveExtensions: (@escaping @MainActor (BraveOpenResult) -> Void) -> Void = { _ in }
     public var copyBraveFolderPath: () -> Void = {}
     public var copy: (String) -> Void = { _ in }
     public var clearClips: () -> Void = {}
@@ -425,14 +426,19 @@ private struct BraveSetup: View {
     let folder: URL?
     let actions: SettingsActions
     @ViewState private var result: BraveOpenResult?
+    @ViewState private var opening = false
     @ViewState private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
-                Step(1, "Open Brave's extensions page.")
-                Button("Open Brave's extensions page") { result = actions.openBraveExtensions() }
-                    .padding(.leading, 26)
+                Step(1, "Open the page:")
+                Button(opening ? "Opening…" : "Open Brave's extensions page") {
+                    opening = true; result = nil
+                    actions.openBraveExtensions { r in result = r; opening = false }
+                }
+                .disabled(opening)
+                .padding(.leading, 26)
                 switch result {
                 case .copiedAddress?: Caption("Copied brave://extensions — paste it into Brave's address bar.").padding(.leading, 26)
                 case .notInstalled?: Caption("Brave isn't installed.", error: true).padding(.leading, 26)
@@ -441,7 +447,7 @@ private struct BraveSetup: View {
             }
             Step(2, "Turn on Developer mode (top right of that page).")
             VStack(alignment: .leading, spacing: 6) {
-                Step(3, "Drag this onto the page:")
+                Step(3, "With Developer mode on, drag this onto the page:")
                 if let folder {
                     HStack(spacing: 12) {
                         ExtensionTile().onDrag { NSItemProvider(object: folder as NSURL) }

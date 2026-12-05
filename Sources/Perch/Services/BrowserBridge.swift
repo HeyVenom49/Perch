@@ -32,23 +32,34 @@ enum BrowserBridge {
 
     /// Opens Brave on its extensions page. Brave ignores its own pages when asked through a plain "open",
     /// so Perch asks it over AppleScript (macOS asks once to let Perch control Brave). If that's declined or
-    /// fails, Brave is brought forward with the address copied to paste.
-    static func openExtensionsPage() -> BraveOpenResult {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: braveBundleID) else { return .notInstalled }
-        let script = NSAppleScript(source: """
+    /// fails, Brave is brought forward with the address copied to paste. The script runs off the main thread
+    /// (it waits for the permission prompt and for Brave to launch), and `completion` runs on the main thread.
+    @MainActor static func openExtensionsPage(completion: @escaping @MainActor (BraveOpenResult) -> Void) {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: braveBundleID) else {
+            completion(.notInstalled); return
+        }
+        let source = """
             tell application id "\(braveBundleID)"
                 activate
                 if (count of windows) = 0 then make new window
                 tell front window to make new tab with properties {URL:"\(extensionsPage)"}
             end tell
-            """)
-        var error: NSDictionary?
-        script?.executeAndReturnError(&error)
-        if error == nil, script != nil { return .opened }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(extensionsPage, forType: .string)
-        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
-        return .copiedAddress
+            """
+        DispatchQueue.global(qos: .userInitiated).async {
+            var error: NSDictionary?
+            let script = NSAppleScript(source: source)
+            script?.executeAndReturnError(&error)
+            let opened = script != nil && error == nil
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if opened { completion(.opened); return }
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(extensionsPage, forType: .string)
+                    NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                    completion(.copiedAddress)
+                }
+            }
+        }
     }
 
     /// The extension folder, if it's in place.
