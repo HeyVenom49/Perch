@@ -11,7 +11,7 @@ Your day, in the MacBook notch. Hover over the notch, click it, or press **⌥N*
 
 ## Install
 
-1. Download **Perch-1.1.2.zip** from the [latest release](../../releases/latest) and open it.
+1. Download **Perch-1.1.3.zip** from the [latest release](../../releases/latest) and open it.
 2. Drag **Perch** into your **Applications** folder.
 3. Open Perch. The first time, macOS says it can't check the app for malicious software, because Perch isn't distributed through Apple's paid developer programme. To allow it once:
    **System Settings → Privacy & Security**, scroll down to *"Perch" was blocked…*, click **Open Anyway**, then confirm.
