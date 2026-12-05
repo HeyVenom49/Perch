@@ -40,6 +40,16 @@ public enum Format {
         return r == 0 ? "\(h)h" : "\(h)h \(r)"
     }
 
+    /// The note's first line (UTF-16, without its line break), shown larger as a title. Empty when the first line is blank.
+    public static func noteTitleRange(_ text: String) -> NSRange {
+        let ns = text as NSString
+        let line = ns.lineRange(for: NSRange(location: 0, length: 0))
+        var end = line.location + line.length
+        while end > line.location, let u = UnicodeScalar(ns.character(at: end - 1)),
+              CharacterSet.newlines.contains(u) { end -= 1 }
+        return NSRange(location: 0, length: end)
+    }
+
     /// A note's first non-empty line, without a leading list dash, for the Notes sidebar.
     public static func notePreview(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isNewline)

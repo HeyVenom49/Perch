@@ -41,4 +41,12 @@ import PerchCore
         expectEqual(Format.countdown("All day"), "All day")
         expectEqual(Format.countdown("Tomorrow 09:30"), "Tomorrow 09:30")
     }
+
+    suite("note title is the first line") {
+        expectEqual(Format.noteTitleRange("Ideas for Q4\n- one\n- two"), NSRange(location: 0, length: 12))
+        expectEqual(Format.noteTitleRange("Only one line"), NSRange(location: 0, length: 13))
+        expectEqual(Format.noteTitleRange(""), NSRange(location: 0, length: 0))
+        expectEqual(Format.noteTitleRange("\nSecond"), NSRange(location: 0, length: 0), "blank first line: no title")
+        expectEqual(Format.noteTitleRange("Café ☕️ plan\nx").length, ("Café ☕️ plan" as NSString).length, "UTF-16 length")
+    }
 }

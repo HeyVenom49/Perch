@@ -56,7 +56,8 @@ struct NoteDayRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(selected ? Ink.highlight : .clear, in: .rect(cornerRadius: 8, style: .continuous))
+            .background(selected ? Ink.glassFill : .clear, in: .rect(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? Ink.glassStroke : .clear, lineWidth: 1))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -72,8 +73,16 @@ public struct NoteText: View {
         if text.isEmpty {
             Text("Write anything. ⌘↩ turns a line into a task.").ptype(.body).foregroundStyle(Ink.tertiary)
         } else {
-            PScroll { Text(text).ptype(.body).foregroundStyle(Ink.primary).lineSpacing(3)
-                .frame(maxWidth: .infinity, alignment: .topLeading) }
+            let ns = text as NSString, r = Format.noteTitleRange(text)
+            let title = ns.substring(with: r)
+            let rest = ns.substring(from: r.length).trimmingCharacters(in: .newlines)
+            PScroll {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !title.isEmpty { Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.primary) }
+                    if !rest.isEmpty { Text(rest).ptype(.body).foregroundStyle(Ink.primary).lineSpacing(3) }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
         }
     }
 }
@@ -101,7 +110,8 @@ public struct ClipsView: View {
                 Text("Clips").ptype(.heading).foregroundStyle(Ink.primary)
                 if enabled && !clips.isEmpty { Text("\(clips.count)").ptype(.meta).foregroundStyle(Ink.tertiary) }
                 if enabled && !filters.isEmpty {
-                    SegmentedText(options: filters.map(\.label), selection: $filterLabel).padding(.leading, 10)
+                    SegmentedText(options: filters.map(\.label), selection: $filterLabel)
+                        .background(Ink.glassFill, in: .rect(cornerRadius: 8)).padding(.leading, 10)
                 }
                 Spacer()
                 if enabled && !clips.isEmpty { TextButton("Clear", action: clear) }
@@ -158,21 +168,23 @@ struct ClipTile: View {
                 case .text(let s):
                     Text(s).ptype(latest ? .body : .meta).foregroundStyle(Ink.primary).lineLimit(latest ? 9 : 3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
-                        .background(Ink.fill)
+                        .background(Ink.glassFill)
                 case .link(let host, let path):
                     VStack(alignment: .leading, spacing: 3) {
                         Text(host).ptype(.itemTitle).foregroundStyle(Ink.primary).lineLimit(1)
                         Text(path).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(2)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10).background(Ink.fill)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10).background(Ink.glassFill)
                 case .image, .screenshot:
-                    if let p = clip.preview { Image(nsImage: p).resizable().aspectRatio(contentMode: .fill) } else { Ink.fill }
+                    if let p = clip.preview { Image(nsImage: p).resizable().aspectRatio(contentMode: .fill) } else { Ink.glassFill }
                 case .file:
-                    ZStack { Ink.fill; if let p = clip.preview { Image(nsImage: p).resizable().aspectRatio(contentMode: .fit).padding(18) } }
+                    ZStack { Ink.glassFill; if let p = clip.preview { Image(nsImage: p).resizable().aspectRatio(contentMode: .fit).padding(18) } }
                 }
             }
             .frame(width: width, height: height)
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
+            .clipShape(.rect(cornerRadius: latest ? 18 : 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: latest ? 18 : 14, style: .continuous).strokeBorder(Ink.glassStroke, lineWidth: 1))
+            .shadow(color: .black.opacity(latest ? 0.45 : 0), radius: 14, y: 6)
             HStack(spacing: 4) {
                 Text(label).lineLimit(1)
                 Spacer(minLength: 4)
