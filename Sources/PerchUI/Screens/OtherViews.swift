@@ -233,16 +233,13 @@ public struct ShelfView: View {
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Ink.hairline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             } else {
-                let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns),
-                                     alignment: .leading, spacing: 12) {
-                    ForEach(items) { i in wrap(i.id, AnyView(ShelfTile(item: i))) }
-                }
-                if items.count <= Self.columns {
-                    // One row: the room below stays a place to drop more.
-                    grid
-                    DropMore()
-                } else {
-                    PScroll { grid }
+                PScroll {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: Self.columns),
+                              alignment: .leading, spacing: 10) {
+                        ForEach(items) { i in wrap(i.id, AnyView(ShelfTile(item: i))) }
+                        // While the first row has room, it ends with a place to drop more.
+                        if items.count < Self.columns { DropMore() }
+                    }
                 }
             }
         }
@@ -251,17 +248,17 @@ public struct ShelfView: View {
     static let columns = 5
 }
 
-/// The free part of the Shelf, inviting more files.
+/// The tile after the last file while the first row has room, inviting more.
 struct DropMore: View {
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
-            Text("Drop more files here")
+        VStack(spacing: 6) {
+            Image(systemName: "plus").font(.system(size: 16, weight: .medium))
+            Text("Drop more")
         }
         .ptype(.meta).foregroundStyle(Ink.tertiary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Ink.hairline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+        .frame(maxWidth: .infinity).frame(height: 126)
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
     }
 }
 
@@ -280,7 +277,11 @@ struct ShelfTile: View {
                 Text(note).ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary).lineLimit(1)
             }
         }
+        .padding(.top, 14)
         .frame(maxWidth: .infinity).frame(height: 126, alignment: .top)
+        .background(Ink.glassFill, in: .rect(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ink.glassStroke, lineWidth: 1))
+        .opacity(item.offline ? 0.7 : 1)
         .contentShape(.rect)
     }
 }
@@ -293,21 +294,20 @@ public struct InsightsView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Insights").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 14)
-            HStack(alignment: .top, spacing: 40) {
+            HStack(alignment: .top, spacing: 10) {
                 Stat(value: "\(model.doneToday)", label: "Done today")
                 Stat(value: "\(model.doneWeek)", label: "Done this week")
                 Stat(value: model.focusWeek, label: "Focus this week")
-                Stat(value: "\(model.streak)", label: model.streak == 1 ? "Day streak" : "Days in a row")
+                Stat(value: "\(model.streak)", label: model.streak == 1 ? "Day streak" : "Days in a row",
+                     symbol: model.streak > 0 ? "flame.fill" : nil, accent: model.streak > 0)
             }
-            .padding(.bottom, 22)
-            HStack(alignment: .top, spacing: 0) {
+            .padding(.bottom, 10)
+            HStack(alignment: .top, spacing: 10) {
                 WeekBars(title: "Tasks done, last 7 days", bars: model.bars) { "\($0)" }
-                ColumnDivider(height: 150)
                 WeekBars(title: "Focus, last 7 days", bars: model.focusBars) { Format.shortFocus(minutes: $0) }
-                Spacer(minLength: 0)
             }
             Text(model.bestHours.map { "You focus best \($0)." } ?? "Run a few focus sessions and Perch will spot your best hours.")
-                .ptype(.body).foregroundStyle(Ink.secondary).padding(.top, 14)
+                .ptype(.body).foregroundStyle(Ink.secondary).padding(.top, 12)
             Spacer(minLength: 0)
         }
     }
@@ -329,25 +329,35 @@ struct WeekBars: View {
                         Text(b.count > 0 ? value(b.count) : " ").ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
                             .lineLimit(1).fixedSize()
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(b.isToday ? Ink.primary : Color.white.opacity(0.35))
+                            .fill(b.isToday ? Ink.accent : Color.white.opacity(0.3))
                             .frame(width: 28, height: max(3, 80 * CGFloat(b.count) / CGFloat(maxCount)))
                         Text(b.label).ptype(.meta).foregroundStyle(b.isToday ? Ink.primary : Ink.tertiary)
                     }
                     .frame(width: 30)
                 }
             }
-            .frame(height: empty ? 44 : 120, alignment: .bottom)   // no tall empty box before there's anything to show
+            .frame(height: empty ? 44 : 112, alignment: .bottom)   // no tall empty box before there's anything to show
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass()
     }
 }
 
 struct Stat: View {
     let value: String
     let label: String
+    var symbol: String? = nil
+    var accent = false
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).ptype(.timer(30)).foregroundStyle(Ink.primary)
-            Text(label).ptype(.meta).foregroundStyle(Ink.tertiary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(value).ptype(.timer(26)).lineLimit(1).minimumScaleFactor(0.6)
+                if let symbol { Image(systemName: symbol).font(.system(size: 15)) }
+            }
+            .foregroundStyle(accent ? Ink.accent : Ink.primary)
+            Text(label).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glass(radius: 14, padding: 12)
     }
 }
