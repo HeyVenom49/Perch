@@ -15,7 +15,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -28,15 +28,15 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>Perch listens to what your Mac is playing to move the music bars. Nothing is recorded or saved.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Perch shows what's playing in Music or Spotify and lets you play, pause and skip from the notch.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Perch listens to what your Mac is playing to move the music bars. Nothing is recorded or saved.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Perch shows your upcoming events in the notch and reminds you before meetings. It never changes your calendar.</string>
 	<key>NSDesktopFolderUsageDescription</key>
