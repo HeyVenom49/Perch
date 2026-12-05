@@ -34,7 +34,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Perch shows what's playing in Music or Spotify and lets you play, pause and skip from the notch.</string>
+	<string>Perch shows what is playing in Music or Spotify and lets you play, pause and skip from the notch. When you set up Perch for Brave, it opens Brave on its extensions page.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Perch listens to what your Mac is playing to move the music bars. Nothing is recorded or saved.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

@@ -62,6 +62,7 @@ struct SettingsView: View {
                                  set: { alerts.leadMinutes = $0 })
         st.musicControls = Binding(get: { music.controlsEnabled }, set: { music.controlsEnabled = $0 })
         st.braveConnected = music.browserConnected
+        st.braveExtensionFolder = BrowserBridge.preparedExtensionFolder
         st.coverColour = Binding(get: { lookStore.settings.coverColour }, set: { lookStore.settings.coverColour = $0 })
         st.visualiser = Binding(get: { lookStore.settings.visualiser }, set: { on in
             lookStore.settings.visualiser = on
@@ -87,7 +88,11 @@ struct SettingsView: View {
         a.openAudioPrivacy = {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
         }
-        // Brave setup actions are wired in Task 2.
+        a.openBraveExtensions = { BrowserBridge.openExtensionsPage() }
+        a.copyBraveFolderPath = {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(BrowserBridge.extensionFolder.path, forType: .string)
+        }
         a.copy = { text in
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)

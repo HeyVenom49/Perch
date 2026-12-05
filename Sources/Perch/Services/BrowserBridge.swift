@@ -1,5 +1,6 @@
 import AppKit
 import PerchCore
+import PerchUI
 
 /// Links Perch with the "Perch for Brave" extension.
 ///
@@ -25,6 +26,35 @@ enum BrowserBridge {
     }
 
     // MARK: Setup (runs in the app at launch)
+
+    static let braveBundleID = "com.brave.Browser"
+    static let extensionsPage = "brave://extensions"
+
+    /// Opens Brave on its extensions page. Brave ignores its own pages when asked through a plain "open",
+    /// so Perch asks it over AppleScript (macOS asks once to let Perch control Brave). If that's declined or
+    /// fails, Brave is brought forward with the address copied to paste.
+    static func openExtensionsPage() -> BraveOpenResult {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: braveBundleID) else { return .notInstalled }
+        let script = NSAppleScript(source: """
+            tell application id "\(braveBundleID)"
+                activate
+                if (count of windows) = 0 then make new window
+                tell front window to make new tab with properties {URL:"\(extensionsPage)"}
+            end tell
+            """)
+        var error: NSDictionary?
+        script?.executeAndReturnError(&error)
+        if error == nil, script != nil { return .opened }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(extensionsPage, forType: .string)
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+        return .copiedAddress
+    }
+
+    /// The extension folder, if it's in place.
+    static var preparedExtensionFolder: URL? {
+        FileManager.default.fileExists(atPath: extensionFolder.appendingPathComponent("manifest.json").path) ? extensionFolder : nil
+    }
 
     static var extensionFolder: URL {
         PlannerFile.defaultURL.deletingLastPathComponent().appendingPathComponent("BraveExtension", isDirectory: true)

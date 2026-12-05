@@ -20,7 +20,7 @@ Your day, in the MacBook notch. Hover over the notch, click it, or press **⌥N*
 **Requirements:** macOS 26 or later on Apple silicon. It's built for Macs with a notch; on other displays Perch draws its own.
 
 ### Brave (optional)
-To see YouTube and other sites playing in Brave: open `brave://extensions`, switch on **Developer mode**, click **Load unpacked**, and choose the folder that Perch's **Settings → Music → Show extension folder** opens.
+To see YouTube and other sites playing in Brave: in Perch's **Settings → Music → Brave**, click **Open Brave's extensions page**, switch on **Developer mode**, and drag the **Perch for Brave** tile onto the page.
 
 ## Build from source
 
