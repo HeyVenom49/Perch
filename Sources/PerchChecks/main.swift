@@ -42,6 +42,7 @@ MainActor.assumeIsolated {
     runMomentChecks()
     runAudioRetryChecks()
     runVerifyFixChecks()
+    runPageChecks()
 
     if Harness.failures.isEmpty {
         print("ALL CHECKS PASSED (\(Harness.expectations) expectations)")

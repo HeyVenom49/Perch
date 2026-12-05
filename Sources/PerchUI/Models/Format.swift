@@ -24,6 +24,36 @@ public enum Format {
         return r == 0 ? "\(h) h" : "\(h) h \(r) min"
     }
 
+    /// Chart label: "45m", "1h", "1h 35"; empty for nothing.
+    public static func shortFocus(minutes m: Int) -> String {
+        guard m > 0 else { return "" }
+        let h = m / 60, r = m % 60
+        if h == 0 { return "\(r)m" }
+        return r == 0 ? "\(h)h" : "\(h)h \(r)"
+    }
+
+    /// A note's first non-empty line, without a leading list dash, for the Notes sidebar.
+    public static func notePreview(_ text: String) -> String {
+        let line = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+        for marker in ["- ", "* ", "• "] where line.hasPrefix(marker) {
+            return String(line.dropFirst(marker.count)).trimmingCharacters(in: .whitespaces)
+        }
+        return line
+    }
+
+    public static func wordCount(_ text: String) -> Int {
+        text.split { $0.isWhitespace || $0.isNewline }.filter { $0.contains { $0.isLetter || $0.isNumber } }.count
+    }
+
+    /// Shelf tile detail: "2.1 MB", "Folder", or nothing when the size is unknown.
+    public static func fileDetail(bytes: Int64?, isFolder: Bool) -> String? {
+        if isFolder { return "Folder" }
+        guard let bytes else { return nil }
+        let f = ByteCountFormatter(); f.countStyle = .file
+        return f.string(fromByteCount: bytes)
+    }
+
     public static func homeDate(_ d: Date) -> String { formatter("EEEE d MMMM").string(from: d) }
 
     /// "14:30 – 15:00"

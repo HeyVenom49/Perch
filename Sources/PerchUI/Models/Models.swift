@@ -128,10 +128,12 @@ public struct HomeModel {
     public var alert: AlertModel?
     /// "Plan my day" / "Wrap up" when the daily prompt is waiting (opens Today).
     public var dayHint: String?
+    /// The meeting after the next one today: "Then 16:00, Standup".
+    public var upNextThen: String?
     public init(date: String, nowPlaying: NowPlayingModel?, artwork: NSImage?, focus: FocusModel, upNext: UpNextState,
-                today: [TaskRowModel], moreToday: Int, alert: AlertModel?, dayHint: String? = nil) {
+                today: [TaskRowModel], moreToday: Int, alert: AlertModel?, dayHint: String? = nil, upNextThen: String? = nil) {
         self.date = date; self.nowPlaying = nowPlaying; self.artwork = artwork; self.focus = focus; self.upNext = upNext
-        self.today = today; self.moreToday = moreToday; self.alert = alert; self.dayHint = dayHint
+        self.today = today; self.moreToday = moreToday; self.alert = alert; self.dayHint = dayHint; self.upNextThen = upNextThen
     }
 }
 
@@ -211,9 +213,14 @@ public struct PlayingModel {
 }
 
 public struct NotesModel {
-    public var days: [(id: String, label: String)]
+    /// Each day with its note's first line (empty for a blank day).
+    public var days: [(id: String, label: String, preview: String)]
     public var selected: String
-    public init(days: [(id: String, label: String)], selected: String) { self.days = days; self.selected = selected }
+    /// Words in the selected day's note.
+    public var words: Int
+    public init(days: [(id: String, label: String, preview: String)], selected: String, words: Int = 0) {
+        self.days = days; self.selected = selected; self.words = words
+    }
 }
 
 public struct ClipModel: Identifiable {
@@ -232,8 +239,10 @@ public struct ShelfItemModel: Identifiable {
     public var name: String
     public var icon: NSImage?
     public var offline: Bool
-    public init(id: UUID = UUID(), name: String, icon: NSImage?, offline: Bool = false) {
-        self.id = id; self.name = name; self.icon = icon; self.offline = offline
+    /// "2.1 MB", "Folder"; nil when unknown.
+    public var detail: String?
+    public init(id: UUID = UUID(), name: String, icon: NSImage?, offline: Bool = false, detail: String? = nil) {
+        self.id = id; self.name = name; self.icon = icon; self.offline = offline; self.detail = detail
     }
 }
 
@@ -244,13 +253,17 @@ public struct InsightsModel: Equatable, Sendable {
     public var streak: Int
     public var bars: [(label: String, count: Int, isToday: Bool)]
     public var bestHours: String?
+    /// Focus minutes per day, same days as `bars`.
+    public var focusBars: [(label: String, count: Int, isToday: Bool)]
     public init(doneToday: Int, doneWeek: Int, focusWeek: String, streak: Int,
-                bars: [(label: String, count: Int, isToday: Bool)], bestHours: String?) {
+                bars: [(label: String, count: Int, isToday: Bool)], bestHours: String?,
+                focusBars: [(label: String, count: Int, isToday: Bool)] = []) {
         self.doneToday = doneToday; self.doneWeek = doneWeek; self.focusWeek = focusWeek; self.streak = streak
-        self.bars = bars; self.bestHours = bestHours
+        self.bars = bars; self.bestHours = bestHours; self.focusBars = focusBars
     }
     public static func == (a: Self, b: Self) -> Bool {
         a.doneToday == b.doneToday && a.doneWeek == b.doneWeek && a.focusWeek == b.focusWeek && a.streak == b.streak
             && a.bestHours == b.bestHours && a.bars.map(\.count) == b.bars.map(\.count)
+            && a.focusBars.map(\.count) == b.focusBars.map(\.count)
     }
 }

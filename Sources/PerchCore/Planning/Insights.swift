@@ -9,6 +9,8 @@ public struct InsightSummary: Equatable, Sendable {
     /// Start hours of the best 2-hour focus window (e.g. 10...11 means 10:00–12:00).
     public var bestHours: ClosedRange<Int>?
     public var dailyCompleted: [DayCount]
+    /// Whole focus minutes per day, last 7 days ending today.
+    public var dailyFocusMinutes: [DayCount] = []
 
     public struct DayCount: Equatable, Sendable {
         public var day: DayKey
@@ -29,6 +31,10 @@ public enum Insights {
             let d = weekStart.adding(days: i, calendar: calendar)
             return .init(day: d, count: doneDays.filter { $0 == d }.count)
         }
+        let dailyFocus = (0..<7).map { i -> InsightSummary.DayCount in
+            let d = weekStart.adding(days: i, calendar: calendar)
+            return .init(day: d, count: Int((focusByDay[d] ?? 0) / 60))
+        }
         let focusWeek = focusByDay.filter { $0.key >= weekStart && $0.key <= today }.values.reduce(0, +)
 
         // Streak: consecutive active days ending today, or yesterday if today has nothing yet.
@@ -43,7 +49,7 @@ public enum Insights {
                               focusThisWeekMinutes: Int(focusWeek / 60),
                               streakDays: streak,
                               bestHours: bestHours(sessions, now: now, calendar: calendar),
-                              dailyCompleted: daily)
+                              dailyCompleted: daily, dailyFocusMinutes: dailyFocus)
     }
 
     /// The 2-hour window with the most focus time over the last 30 days (sessions spread across the hours they cover).

@@ -12,22 +12,55 @@ public struct NotesView: View {
     }
     public var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Notes").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 10)
-                ForEach(model.days, id: \.id) { d in
-                    Button { select(d.id) } label: {
-                        Text(d.label).ptype(.body)
-                            .fontWeight(d.id == model.selected ? .semibold : .regular)
-                            .foregroundStyle(d.id == model.selected ? Ink.primary : Ink.tertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 24).contentShape(.rect)
+            VStack(alignment: .leading, spacing: 0) {
+                // The day rows' highlight runs 8 pt past their text, so the heading lines up with the text.
+                Text("Notes").ptype(.heading).foregroundStyle(Ink.primary).padding(.bottom, 10).padding(.leading, 8)
+                PScroll {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(model.days, id: \.id) { d in NoteDayRow(day: d, selected: d.id == model.selected) { select(d.id) } }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.trailing, 14)
                 }
             }
-            .frame(width: 128, alignment: .topLeading)
+            .frame(width: 176, alignment: .topLeading)
+            .padding(.leading, -8)
             ColumnDivider()
-            editor.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 8) {
+                editor.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if model.words > 0 {
+                    HStack {
+                        Text(model.words == 1 ? "1 word" : "\(model.words) words").monospacedDigit()
+                        Spacer(minLength: 8)
+                        Text("⌘↩ turns a line into a task")
+                    }
+                    .ptype(.meta).foregroundStyle(Ink.tertiary)
+                }
+            }
         }
+    }
+}
+
+/// A day in the Notes sidebar: its name, and the note's first line underneath.
+struct NoteDayRow: View {
+    let day: (id: String, label: String, preview: String)
+    let selected: Bool
+    let action: () -> Void
+    @ViewState private var hover = false
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(day.label).ptype(.body).fontWeight(selected ? .semibold : .regular)
+                    .foregroundStyle(selected || hover ? Ink.primary : Ink.secondary)
+                Text(day.preview.isEmpty ? "Empty" : day.preview).ptype(.meta)
+                    .foregroundStyle(Ink.tertiary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(selected ? Ink.highlight : .clear, in: .rect(cornerRadius: 8, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
     }
 }
 
@@ -57,14 +90,23 @@ public struct ClipsView: View {
                 wrap: @escaping (UUID, AnyView) -> AnyView = { _, v in v }) {
         self.clips = clips; self.enabled = enabled; self.clear = clear; self.turnOn = turnOn; self.wrap = wrap
     }
+    @ViewState private var filterLabel = ClipFilter.all.label
+
     public var body: some View {
+        let filters = ClipFilter.available(clips)
+        let filter = filters.first { $0.label == filterLabel } ?? .all
+        let shown = filter.matching(clips)
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Text("Clips").ptype(.heading).foregroundStyle(Ink.primary)
                 if enabled && !clips.isEmpty { Text("\(clips.count)").ptype(.meta).foregroundStyle(Ink.tertiary) }
+                if enabled && !filters.isEmpty {
+                    SegmentedText(options: filters.map(\.label), selection: $filterLabel).padding(.leading, 10)
+                }
                 Spacer()
                 if enabled && !clips.isEmpty { TextButton("Clear", action: clear) }
             }
+            .frame(height: 26)
             if !enabled {
                 Message(text: "Clips are off. Turn them on to keep your recent copies and screenshots here.") {
                     PillButton("Turn on", action: turnOn)
@@ -72,26 +114,49 @@ public struct ClipsView: View {
             } else if clips.isEmpty {
                 EmptyState(symbol: "doc.on.clipboard", title: "No clips yet",
                            text: "Copy something or take a screenshot. Click a clip to copy it again, or drag it into any app.")
-            } else {
-                PScroll(.horizontal) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(clips) { c in wrap(c.id, AnyView(ClipTile(clip: c))) }
+            } else if let latest = shown.first {
+                // The newest clip is the one you most likely want again: large, on the left. The rest in a grid.
+                HStack(alignment: .top, spacing: 0) {
+                    wrap(latest.id, AnyView(ClipTile(clip: latest, width: 236, height: 196, latest: true)))
+                    ColumnDivider()
+                    VStack(alignment: .leading, spacing: 10) {
+                        if shown.count > 1 {
+                            PScroll {
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 122), spacing: 12)], alignment: .leading, spacing: 12) {
+                                    ForEach(shown.dropFirst()) { c in wrap(c.id, AnyView(ClipTile(clip: c, width: 122, height: 74))) }
+                                }
+                            }
+                            Text("Click a clip to copy it again, or drag it into any app.")
+                                .ptype(.meta).foregroundStyle(Ink.tertiary)
+                        } else {
+                            Spacer(minLength: 0)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Your recent copies and screenshots collect here.").ptype(.body).foregroundStyle(Ink.secondary)
+                                Text("Click a clip to copy it again, or drag it into any app.").ptype(.meta).foregroundStyle(Ink.tertiary)
+                            }
+                            Spacer(minLength: 0)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            Spacer(minLength: 0)
+            if !enabled || clips.isEmpty { Spacer(minLength: 0) }
         }
     }
 }
 
 struct ClipTile: View {
     let clip: ClipModel
+    var width: CGFloat = 136
+    var height: CGFloat = 96
+    /// The large newest clip: more text shows.
+    var latest = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Group {
                 switch clip.kind {
                 case .text(let s):
-                    Text(s).ptype(.meta).foregroundStyle(Ink.primary).lineLimit(5)
+                    Text(s).ptype(latest ? .body : .meta).foregroundStyle(Ink.primary).lineLimit(latest ? 9 : 3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
                         .background(Ink.fill)
                 case .link(let host, let path):
@@ -106,14 +171,14 @@ struct ClipTile: View {
                     ZStack { Ink.fill; if let p = clip.preview { Image(nsImage: p).resizable().aspectRatio(contentMode: .fit).padding(18) } }
                 }
             }
-            .frame(width: 136, height: 96)
+            .frame(width: width, height: height)
             .clipShape(.rect(cornerRadius: 10, style: .continuous))
             HStack(spacing: 4) {
                 Text(label).lineLimit(1)
                 Spacer(minLength: 4)
                 Text(clip.age)
             }
-            .ptype(.meta).foregroundStyle(Ink.tertiary).frame(width: 136)
+            .ptype(.meta).foregroundStyle(Ink.tertiary).frame(width: width)
         }
     }
     private var label: String {
@@ -156,30 +221,54 @@ public struct ShelfView: View {
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Ink.hairline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             } else {
-                PScroll {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 10) {
-                        ForEach(items) { i in wrap(i.id, AnyView(ShelfTile(item: i))) }
-                    }
+                let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns),
+                                     alignment: .leading, spacing: 12) {
+                    ForEach(items) { i in wrap(i.id, AnyView(ShelfTile(item: i))) }
+                }
+                if items.count <= Self.columns {
+                    // One row: the room below stays a place to drop more.
+                    grid
+                    DropMore()
+                } else {
+                    PScroll { grid }
                 }
             }
         }
+    }
+
+    static let columns = 5
+}
+
+/// The free part of the Shelf, inviting more files.
+struct DropMore: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+            Text("Drop more files here")
+        }
+        .ptype(.meta).foregroundStyle(Ink.tertiary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Ink.hairline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
     }
 }
 
 struct ShelfTile: View {
     let item: ShelfItemModel
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             Group {
                 if let icon = item.icon { Image(nsImage: icon).resizable().aspectRatio(contentMode: .fit) }
-                else { Image(systemName: "doc").font(.system(size: 30, weight: .light)).foregroundStyle(Ink.secondary) }
+                else { Image(systemName: "doc").font(.system(size: 36, weight: .light)).foregroundStyle(Ink.secondary) }
             }
-            .frame(width: 48, height: 48).opacity(item.offline ? 0.35 : 1)
+            .frame(width: 64, height: 64).opacity(item.offline ? 0.35 : 1).padding(.bottom, 2)
             Text(item.name).ptype(.meta).foregroundStyle(item.offline ? Ink.tertiary : Ink.primary)
                 .lineLimit(2).multilineTextAlignment(.center).truncationMode(.middle)
-            if item.offline { Text("Not connected").ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(1) }
+            if let note = item.offline ? "Not connected" : item.detail {
+                Text(note).ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary).lineLimit(1)
+            }
         }
-        .frame(width: 96, height: 100, alignment: .top)
+        .frame(maxWidth: .infinity).frame(height: 126, alignment: .top)
         .contentShape(.rect)
     }
 }
@@ -199,24 +288,43 @@ public struct InsightsView: View {
                 Stat(value: "\(model.streak)", label: model.streak == 1 ? "Day streak" : "Days in a row")
             }
             .padding(.bottom, 22)
-            let maxCount = max(1, model.bars.map(\.count).max() ?? 1)
-            let empty = model.bars.allSatisfy { $0.count == 0 }
-            Text("Tasks done, last 7 days").ptype(.meta).foregroundStyle(Ink.tertiary).padding(.bottom, 8)
-            HStack(alignment: .bottom, spacing: 14) {
-                ForEach(Array(model.bars.enumerated()), id: \.offset) { _, b in
-                    VStack(spacing: 6) {
-                        Text(b.count > 0 ? "\(b.count)" : " ").ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(b.isToday ? Ink.primary : Color.white.opacity(0.35))
-                            .frame(width: 26, height: max(3, 80 * CGFloat(b.count) / CGFloat(maxCount)))
-                        Text(b.label).ptype(.meta).foregroundStyle(b.isToday ? Ink.primary : Ink.tertiary)
-                    }
-                }
+            HStack(alignment: .top, spacing: 0) {
+                WeekBars(title: "Tasks done, last 7 days", bars: model.bars) { "\($0)" }
+                ColumnDivider(height: 150)
+                WeekBars(title: "Focus, last 7 days", bars: model.focusBars) { Format.shortFocus(minutes: $0) }
+                Spacer(minLength: 0)
             }
-            .frame(height: empty ? 44 : 120, alignment: .bottom)   // no tall empty box before there's anything to show
             Text(model.bestHours.map { "You focus best \($0)." } ?? "Run a few focus sessions and Perch will spot your best hours.")
                 .ptype(.body).foregroundStyle(Ink.secondary).padding(.top, 14)
             Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Seven days as bars, today in white; each bar labelled with its value.
+struct WeekBars: View {
+    let title: String
+    let bars: [(label: String, count: Int, isToday: Bool)]
+    let value: (Int) -> String
+    var body: some View {
+        let maxCount = max(1, bars.map(\.count).max() ?? 1)
+        let empty = bars.allSatisfy { $0.count == 0 }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).ptype(.meta).foregroundStyle(Ink.tertiary)
+            HStack(alignment: .bottom, spacing: 12) {
+                ForEach(Array(bars.enumerated()), id: \.offset) { _, b in
+                    VStack(spacing: 6) {
+                        Text(b.count > 0 ? value(b.count) : " ").ptype(.meta).monospacedDigit().foregroundStyle(Ink.tertiary)
+                            .lineLimit(1).fixedSize()
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(b.isToday ? Ink.primary : Color.white.opacity(0.35))
+                            .frame(width: 28, height: max(3, 80 * CGFloat(b.count) / CGFloat(maxCount)))
+                        Text(b.label).ptype(.meta).foregroundStyle(b.isToday ? Ink.primary : Ink.tertiary)
+                    }
+                    .frame(width: 30)
+                }
+            }
+            .frame(height: empty ? 44 : 120, alignment: .bottom)   // no tall empty box before there's anything to show
         }
     }
 }

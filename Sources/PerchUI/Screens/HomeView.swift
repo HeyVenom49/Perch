@@ -34,7 +34,7 @@ public struct HomeView: View {
             HStack(alignment: .top, spacing: 0) {
                 PlayingColumn(model: model, actions: actions).frame(width: 214, alignment: .topLeading)
                 ColumnDivider(height: 120)
-                UpNextColumn(state: model.upNext, actions: actions).frame(width: 150, alignment: .topLeading)
+                UpNextColumn(state: model.upNext, then: model.upNextThen, actions: actions).frame(width: 150, alignment: .topLeading)
                 ColumnDivider(height: 120)
                 TodayColumn(rows: model.today, more: model.moreToday, dayHint: model.dayHint, actions: actions)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -48,8 +48,16 @@ struct PlayingColumn: View {
     let actions: HomeActions
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // One column, two pages: the title opens Focus while a session runs, Music otherwise.
-            SectionTitle("Music & Focus") { actions.open(model.focus.isActive || model.nowPlaying == nil ? .focus : .playing) }
+            // One column, two pages, each with its own title; the one showing leads.
+            HStack(spacing: 14) {
+                if model.focus.isActive {
+                    SectionTitle("Focus") { actions.open(.focus) }
+                    SectionTitle("Music") { actions.open(.playing) }
+                } else {
+                    SectionTitle("Music") { actions.open(.playing) }
+                    SectionTitle("Focus") { actions.open(.focus) }
+                }
+            }
             if model.focus.isActive {
                 FocusBlock(focus: model.focus, actions: actions)
                 if let np = model.nowPlaying {
@@ -100,7 +108,6 @@ struct PlayingColumn: View {
                         HStack(spacing: 8) {
                             Image(systemName: "timer").font(.system(size: 12)).foregroundStyle(Ink.secondary)
                             Text("Focus \(model.focus.idleLabel)").ptype(.meta).foregroundStyle(Ink.secondary)
-                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Ink.tertiary)
                         }
                         .contentShape(.rect)
                     }
@@ -149,6 +156,7 @@ struct FocusBlock: View {
 
 struct UpNextColumn: View {
     let state: UpNextState
+    var then: String? = nil
     let actions: HomeActions
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -171,6 +179,10 @@ struct UpNextColumn: View {
                     }
                     if let url = e.joinURL {
                         PillButton("Join", symbol: "video.fill", style: .prominent) { actions.join(url) }.padding(.top, 8)
+                    }
+                    if let then {
+                        Text(then).ptype(.meta).foregroundStyle(Ink.tertiary).lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                     }
                 }
             case .noneToday(let tomorrow):

@@ -200,7 +200,8 @@ struct PanelRoot: View {
         case nil: nil
         }
         return HomeModel(date: Format.homeDate(now), nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
-                         upNext: upNextState(now: now), today: rows, moreToday: more, alert: nil, dayHint: hint)
+                         upNext: upNextState(now: now), today: rows, moreToday: more, alert: nil, dayHint: hint,
+                         upNextThen: upNextThen(now: now))
     }
 
     private func upNextState(now: Date) -> UpNextState {
@@ -217,6 +218,15 @@ struct PanelRoot: View {
         let tomorrow = store.today.adding(days: 1)
         let first = calendar.events.filter { !$0.isAllDay && DayKey($0.start) == tomorrow }.min { $0.start < $1.start }
         return .noneToday(tomorrow: first.map { "Tomorrow \(Format.timeRange($0.start, $0.end).prefix(5)), \($0.title)" })
+    }
+
+    /// The meeting after the next one, today only: "Then 16:00, Standup".
+    private func upNextThen(now: Date) -> String? {
+        guard let next = CalendarQueries.next(calendar.events, now: now), DayKey(next.start) == store.today else { return nil }
+        let then = calendar.events
+            .filter { !$0.isAllDay && $0.start > next.start && DayKey($0.start) == store.today }
+            .min { $0.start < $1.start }
+        return then.map { "Then \(Format.timeRange($0.start, $0.end).prefix(5)), \($0.title)" }
     }
 
     private func alertModel(now: Date) -> AlertModel? {
@@ -408,8 +418,9 @@ struct PanelRoot: View {
         let day = notesDay ?? today
         var days = store.noteDays()
         if !days.contains(today) { days.insert(today, at: 0) }
-        let items = days.sorted(by: >).map { d -> (id: String, label: String) in
-            (d.string, d == today ? "Today" : d == today.adding(days: -1) ? "Yesterday" : Format.dayHeading(d, today: today))
+        let items = days.sorted(by: >).map { d -> (id: String, label: String, preview: String) in
+            (d.string, d == today ? "Today" : d == today.adding(days: -1) ? "Yesterday" : Format.dayHeading(d, today: today),
+             Format.notePreview(store.note(for: d)))
         }
         let editable = controller.hasKeyboard || controller.hadKeyboardThisOpen
         let note = store.note(for: day)
@@ -428,7 +439,7 @@ struct PanelRoot: View {
                 }
             })
             : AnyView(NoteText(store.note(for: day)).contentShape(.rect).onTapGesture { controller.panel.makeKey() })
-        return NotesView(model: NotesModel(days: items, selected: day.string),
+        return NotesView(model: NotesModel(days: items, selected: day.string, words: Format.wordCount(note)),
                          select: { id in let d = DayKey(string: id); notesDay = (d == today) ? nil : d },
                          editor: editor)
     }
@@ -456,11 +467,18 @@ struct PanelRoot: View {
 
     // MARK: Shelf
 
+    private static func fileDetail(_ url: URL) -> String? {
+        let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey])
+        let folder = v?.isDirectory == true && v?.isPackage != true
+        return Format.fileDetail(bytes: v?.fileSize.map(Int64.init), isFolder: folder)
+    }
+
     private var shelfScreen: some View {
         let items = shelf.items
         let online = items.filter { !$0.isOnMissingVolume }
         let models = items.map { i in
-            ShelfItemModel(id: i.id, name: i.name, icon: shelf.icon(for: i), offline: i.isOnMissingVolume)
+            ShelfItemModel(id: i.id, name: i.name, icon: shelf.icon(for: i), offline: i.isOnMissingVolume,
+                           detail: i.isOnMissingVolume ? nil : Self.fileDetail(shelf.url(of: i)))
         }
         return ShelfView(items: models, message: shelf.message, airDrop: { shelf.airDrop(online) }, clear: shelf.clear,
                          dragAll: AnyView(DragOutView(urls: online.map(shelf.url(of:)),
@@ -494,7 +512,8 @@ struct PanelRoot: View {
         return InsightsModel(doneToday: s.completedToday, doneWeek: s.completedThisWeek,
                              focusWeek: Format.focusTime(minutes: m), streak: s.streakDays,
                              bars: s.dailyCompleted.map { (f.string(from: $0.day.startDate()), $0.count, $0.day == store.today) },
-                             bestHours: s.bestHours.map { "between \($0.lowerBound):00 and \($0.upperBound + 1):00" })
+                             bestHours: s.bestHours.map { "between \($0.lowerBound):00 and \($0.upperBound + 1):00" },
+                             focusBars: s.dailyFocusMinutes.map { (f.string(from: $0.day.startDate()), $0.count, $0.day == store.today) })
     }
 }
 

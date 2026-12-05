@@ -23,8 +23,8 @@ import UniformTypeIdentifiers
 
 @MainActor func renderAllScreens(into s: Snapshots) {
     let busy = HomeModel(date: S.date, nowPlaying: S.song, artwork: Samples.art, focus: S.idleFocus, upNext: .event(S.meeting),
-                         today: S.tasks, moreToday: 2, alert: nil)
-    s.render("Home", "Home busy", note: "music, next meeting with Join, today's tasks", S.home(busy))
+                         today: S.tasks, moreToday: 2, alert: nil, upNextThen: "Then 16:00, Standup")
+    s.render("Home", "Home busy", note: "music, next meeting with Join and the one after, today's tasks", S.home(busy))
 
     var washed = busy; washed.artwork = Samples.colourfulArt
     s.render("Home", "Home wash", note: "colourful cover: a faint wash from the top-left corner",
@@ -149,28 +149,40 @@ import UniformTypeIdentifiers
     var nothing = playing; nothing.nowPlaying = nil; nothing.artwork = nil
     s.render("Playing", "Playing nothing", full(.playing, PlayingView(model: nothing)))
 
-    let notes = NotesModel(days: [("2026-12-04", "Today"), ("2026-12-03", "Yesterday"), ("2026-12-01", "Tuesday 1 December")], selected: "2026-12-04")
+    var notes = NotesModel(days: [("2026-12-04", "Today", "Ideas for the Q4 review"),
+                                  ("2026-12-03", "Yesterday", "Call notes with the vendor"),
+                                  ("2026-12-01", "Tuesday 1 December", "Trip packing list")],
+                           selected: "2026-12-04", words: 21)
     s.render("Notes", "Notes", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("Ideas for the Q4 review\n\n- move pricing slide earlier\n- ask Riya for churn numbers\n- book room for Thursday")))))
+    notes.days[0].preview = ""; notes.words = 0
     s.render("Notes", "Notes empty", full(.notes, NotesView(model: notes, editor: AnyView(NoteText("")))))
 
     let clips = [ClipModel(kind: .screenshot, preview: Samples.art, age: "2m"),
                  ClipModel(kind: .text("Can we move the design sync to 3? I have a clash with the vendor call."), age: "5m"),
                  ClipModel(kind: .link(host: "developer.apple.com", path: "/documentation/swiftui"), age: "12m"),
-                 ClipModel(kind: .file(name: "Q4 plan.pdf"), preview: NSWorkspace.shared.icon(for: .pdf), age: "1h")]
+                 ClipModel(kind: .file(name: "Q4 plan.pdf"), preview: NSWorkspace.shared.icon(for: .pdf), age: "1h"),
+                 ClipModel(kind: .text("Riya's number is in the shared doc."), age: "2h"),
+                 ClipModel(kind: .link(host: "github.com", path: "/apple/swift/pulls"), age: "3h")]
     s.render("Clips", "Clips", full(.clips, ClipsView(clips: clips, enabled: true)))
+    s.render("Clips", "Clips one", note: "a single clip: large, with the hint beside it",
+             full(.clips, ClipsView(clips: [clips[1]], enabled: true)))
     s.render("Clips", "Clips empty", full(.clips, ClipsView(clips: [], enabled: true)))
     s.render("Clips", "Clips off", full(.clips, ClipsView(clips: [], enabled: false)))
 
-    let shelf = [ShelfItemModel(name: "Q4 plan.pdf", icon: NSWorkspace.shared.icon(for: .pdf)),
-                 ShelfItemModel(name: "Screenshot 2026-12-04 at 10.12.44.png", icon: NSWorkspace.shared.icon(for: .png)),
-                 ShelfItemModel(name: "Invoices", icon: NSWorkspace.shared.icon(for: .folder)),
+    let shelf = [ShelfItemModel(name: "Q4 plan.pdf", icon: NSWorkspace.shared.icon(for: .pdf), detail: "2.1 MB"),
+                 ShelfItemModel(name: "Screenshot 2026-12-04 at 10.12.44.png", icon: NSWorkspace.shared.icon(for: .png), detail: "846 KB"),
+                 ShelfItemModel(name: "Invoices", icon: NSWorkspace.shared.icon(for: .folder), detail: "Folder"),
                  ShelfItemModel(name: "Holiday photos.zip", icon: NSWorkspace.shared.icon(for: .zip), offline: true)]
     s.render("Shelf", "Shelf", full(.shelf, ShelfView(items: shelf, dragAll: AnyView(PillButton("Drag all", symbol: "square.stack.3d.up")))))
+    let many = shelf + (1...6).map { ShelfItemModel(name: "Photo \($0).heic", icon: NSWorkspace.shared.icon(for: .heic), detail: "3.\($0) MB") }
+    s.render("Shelf", "Shelf full", note: "more than a row: the grid scrolls, no drop area",
+             full(.shelf, ShelfView(items: many, dragAll: AnyView(PillButton("Drag all", symbol: "square.stack.3d.up")))))
     s.render("Shelf", "Shelf empty", full(.shelf, ShelfView(items: [])))
 
     let insights = InsightsModel(doneToday: 3, doneWeek: 17, focusWeek: "4 h 20 min", streak: 6,
         bars: [("S", 2, false), ("M", 4, false), ("T", 3, false), ("W", 0, false), ("T", 5, false), ("F", 3, true), ("S", 0, false)].map { ($0.0, $0.1, $0.2) },
-        bestHours: "between 10:00 and 12:00")
+        bestHours: "between 10:00 and 12:00",
+        focusBars: [("S", 30, false), ("M", 95, false), ("T", 50, false), ("W", 0, false), ("T", 120, false), ("F", 45, true), ("S", 0, false)].map { ($0.0, $0.1, $0.2) })
     s.render("Insights", "Insights", full(.insights, InsightsView(model: insights)))
 }
 
