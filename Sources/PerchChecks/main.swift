@@ -43,6 +43,7 @@ MainActor.assumeIsolated {
     runAudioRetryChecks()
     runVerifyFixChecks()
     runPageChecks()
+    runPermissionChecks()
     runScratchDefaultsChecks()
     runSlateChecks()
 
