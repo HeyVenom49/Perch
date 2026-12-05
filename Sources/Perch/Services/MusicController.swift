@@ -50,6 +50,18 @@ import PerchCore
         // If a player is already running at launch, find out whether Perch may talk to it (no prompt here);
         // once allowed, ask it what's playing.
         for app in [PlayerApp.music, .spotify] where Self.isRunning(app) { checkPermission(app, ask: false) }
+        // Coming back to Perch (e.g. from System Settings, where the person just allowed it): re-read any player
+        // that isn't allowed yet, without asking, so the note and covers recover straight away.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                                          object: nil, queue: .main) { [weak self] note in
+            let activated = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+            MainActor.assumeIsolated {
+                guard let self, activated == Bundle.main.bundleIdentifier else { return }
+                for app in [PlayerApp.music, .spotify] where self.permission[app] != nil && self.permission[app] != .allowed {
+                    self.checkPermission(app, ask: false)
+                }
+            }
+        }
     }
 
     static func isRunning(_ app: PlayerApp) -> Bool {
@@ -67,9 +79,13 @@ import PerchCore
         }
         // The first time a player is seen this session, settle its permission: ask now if it was never
         // answered (a clear moment: the person just started playing), otherwise just read it.
-        if (app == .music || app == .spotify), !permissionSettled.contains(app) {
-            let current = permission[app] ?? .notAsked
-            checkPermission(app, ask: PlayerPermission.shouldAsk(current, controlsOn: controlsEnabled))
+        if app == .music || app == .spotify {
+            switch PlayerPermission.onSong(current: permission[app], settled: permissionSettled.contains(app),
+                                           controlsOn: controlsEnabled) {
+            case .nothing: break
+            case .read: checkPermission(app, ask: false)
+            case .ask: checkPermission(app, ask: true)
+            }
         }
         let trackChanged = !np.isSameTrack(as: previous)
         nowPlaying = np
@@ -292,7 +308,7 @@ import PerchCore
                 MainActor.assumeIsolated {
                     let result = PlayerPermission.from(osStatus: Int32(status))
                     let was = self.permission[app]
-                    if result != .notRunning { self.permissionSettled.insert(app) }
+                    if PlayerPermission.settles(result, asked: ask) { self.permissionSettled.insert(app) }
                     // Not running says nothing about the permission: keep what was known.
                     if result != .notRunning || was == nil { self.permission[app] = result == .notRunning ? .notAsked : result }
                     if result == .allowed, was != .allowed { self.queryState(app) }
