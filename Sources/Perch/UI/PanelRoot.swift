@@ -199,6 +199,7 @@ struct PanelRoot: View {
                           upNext: upNextState(now: now), today: rows, moreToday: more, alert: nil, dayHint: hint,
                           upNextThen: upNextThen(now: now))
         (m.todayDone, m.todayTotal) = TaskRowModel.todayProgress(store.data.tasks, today: store.today)
+        m.musicNeedsPermission = musicNeedsPermission
         m.shelf = HomePeek(count: shelf.items.count, images: shelf.items.prefix(3).compactMap { shelf.icon(for: $0) })
         let clipItems = clips.enabled ? clips.history.items : []
         m.clips = HomePeek(count: clipItems.count, images: clipItems.compactMap { clips.thumbnails[$0.id] })
@@ -246,6 +247,7 @@ struct PanelRoot: View {
     private var homeActions: HomeActions {
         var a = HomeActions()
         a.open = { controller.navigate(to: $0) }
+        a.openMusicSettings = { controller.openSettingsPane(.music) }
         a.playPause = music.playPause
         a.next = music.next
         a.previous = music.previous
@@ -385,14 +387,22 @@ struct PanelRoot: View {
             }))
     }
 
+    /// The shown player is Music or Spotify, controls are on, and macOS has refused Perch.
+    private var musicNeedsPermission: Bool {
+        guard music.controlsEnabled, let app = music.nowPlaying?.app, app == .music || app == .spotify else { return false }
+        return music.permission[app] == .denied
+    }
+
     private func playingParts(now: Date) -> (PlayingModel, PlayingActions) {
         let focus = focus
-        let model = PlayingModel(nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
+        var model = PlayingModel(nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
                                  selectedMinutes: focus.selectedMinutes, stopwatch: focus.stopwatchMode,
                                  sound: focus.sound?.label, sounds: NoiseGenerator.Sound.allCases.map(\.label))
+        model.needsPermission = musicNeedsPermission
         var a = PlayingActions()
         a.playPause = music.playPause; a.next = music.next; a.previous = music.previous
         a.openMusic = homeActions.openMusic
+        a.openMusicSettings = { controller.openSettingsPane(.music) }
         a.startFocus = { focus.start(focus.stopwatchMode ? .stopwatch() : .countdown(minutes: focus.selectedMinutes)) }
         a.pauseFocus = focus.pause; a.resumeFocus = focus.resume; a.addMinutes = focus.addMinutes; a.stopFocus = focus.stop
         a.pickMinutes = { focus.selectedMinutes = $0; focus.stopwatchMode = false }

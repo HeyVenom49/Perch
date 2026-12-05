@@ -7,6 +7,7 @@ public struct HomeActions {
     public var next: () -> Void = {}
     public var previous: () -> Void = {}
     public var openMusic: () -> Void = {}
+    public var openMusicSettings: () -> Void = {}
     public var join: (URL) -> Void = { _ in }
     public var toggleTask: (UUID) -> Void = { _ in }
     public var addTask: () -> Void = {}
@@ -108,6 +109,11 @@ struct MusicTile: View {
                     .overlay {
                         if let art = model.artwork { Image(nsImage: art).resizable().aspectRatio(contentMode: .fill) }
                         else { Ink.glassFill }
+                    }
+                    .overlay(alignment: .top) {
+                        if model.musicNeedsPermission {
+                            MusicPermissionNote(action: actions.openMusicSettings).frame(height: 90)
+                        }
                     }
                     .clipped()
                 LinearGradient(stops: HomeView.scrimStops, startPoint: .top, endPoint: .bottom)

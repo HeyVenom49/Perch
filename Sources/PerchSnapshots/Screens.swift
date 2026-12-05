@@ -39,6 +39,9 @@ import UniformTypeIdentifiers
     var silent = busy; silent.nowPlaying = nil; silent.artwork = nil
     s.render("Home", "Home nothing playing", note: "music tile offers Open Music; the rest unchanged", S.home(silent))
 
+    var homeRefused = busy; homeRefused.artwork = nil; homeRefused.musicNeedsPermission = true
+    s.render("Home", "Home music not allowed", S.home(homeRefused))
+
     var noAccess = busy; noAccess.upNext = .access(.notDetermined)
     s.render("Home", "Home no calendar yet", S.home(noAccess))
 
@@ -128,6 +131,9 @@ import UniformTypeIdentifiers
                                  levels: levelsFixed, palette: pal)
                  }
              })
+    var refused = playing; refused.artwork = nil; refused.needsPermission = true
+    s.render("Playing", "Playing not allowed", note: "macOS refused: a note in the cover's place, opening Settings",
+             full(.playing, PlayingView(model: refused)))
     var pausedColourful = colourful
     pausedColourful.nowPlaying?.isPlaying = false
     s.render("Playing", "Playing visualiser idle", note: "paused: flat, quiet bars",
@@ -253,5 +259,7 @@ import UniformTypeIdentifiers
     var brave = st; brave.braveExtensionFolder = URL(fileURLWithPath: "/tmp/BraveExtension")
     s.renderWindow("Settings", "Settings music brave", dark: true, SettingsScreen(pane: .constant(.music), state: brave))
     s.renderWindow("Settings", "Settings music brave no folder", dark: true, SettingsScreen(pane: .constant(.music), state: st))
+    var notAllowed = st; notAllowed.musicPermissionNote = "Perch isn't allowed to control Music."
+    s.renderWindow("Settings", "Settings music not allowed", dark: true, SettingsScreen(pane: .constant(.music), state: notAllowed))
     s.renderWindow("Settings", "Settings general light", dark: false, SettingsScreen(pane: .constant(.general), state: st))
 }

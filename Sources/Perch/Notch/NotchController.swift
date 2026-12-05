@@ -104,6 +104,8 @@ struct LiveEarsView: View {
     @ObservationIgnored var escCapture = 0
     /// Opens the Settings window (set by the app delegate).
     @ObservationIgnored var openSettings: () -> Void = {}
+    /// Opens Settings on a given pane (set by the app delegate).
+    @ObservationIgnored var openSettingsPane: (SettingsPane) -> Void = { _ in }
     /// The first-run welcome is showing (until it's finished).
     var showingWelcome = !UserDefaults.standard.bool(forKey: "welcome.done") {
         didSet { if isOpen { layoutOpen() } }

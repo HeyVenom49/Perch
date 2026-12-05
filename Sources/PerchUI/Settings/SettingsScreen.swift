@@ -78,6 +78,8 @@ public struct SettingsState {
     public var leadMinutes: Binding<Int> = .constant(1)
     public var musicControls: Binding<Bool> = .constant(true)
     public var braveConnected = false
+    /// "Perch isn't allowed to control Music." when macOS refuses; nil otherwise.
+    public var musicPermissionNote: String?
     /// Perch's Brave extension folder, when it's in place (drag source and "Copy location").
     public var braveExtensionFolder: URL?
     public var clips: Binding<Bool> = .constant(true)
@@ -103,6 +105,7 @@ public struct SettingsActions {
     /// Opens Brave's extensions page; calls back on the main thread when done.
     public var openBraveExtensions: (@escaping @MainActor (BraveOpenResult) -> Void) -> Void = { _ in }
     public var copyBraveFolderPath: () -> Void = {}
+    public var openAutomationPrivacy: () -> Void = {}
     public var copy: (String) -> Void = { _ in }
     public var clearClips: () -> Void = {}
     public var export: () -> Void = {}
@@ -286,6 +289,10 @@ public struct SettingsScreen: View {
             Toggle(isOn: state.musicControls) {
                 Text("Control Music and Spotify")
                 Text("Play, pause, skip, scrub and artwork. Off: Perch only shows the song name.")
+            }
+            if let note = state.musicPermissionNote {
+                Caption(note, error: true)
+                Button("Open System Settings", action: actions.openAutomationPrivacy)
             }
         }
         Section {

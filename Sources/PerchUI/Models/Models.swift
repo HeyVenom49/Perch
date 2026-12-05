@@ -136,6 +136,8 @@ public struct HomeModel {
     /// Peeks for the Home Shelf | Clips tile.
     public var shelf = HomePeek()
     public var clips = HomePeek()
+    /// The shown player isn't allowed to be controlled (see PlayingModel.needsPermission).
+    public var musicNeedsPermission = false
     public init(date: String, nowPlaying: NowPlayingModel?, artwork: NSImage?, focus: FocusModel, upNext: UpNextState,
                 today: [TaskRowModel], moreToday: Int, alert: AlertModel?, dayHint: String? = nil, upNextThen: String? = nil) {
         self.date = date; self.nowPlaying = nowPlaying; self.artwork = artwork; self.focus = focus; self.upNext = upNext
@@ -209,6 +211,8 @@ public struct OutputModel: Identifiable, Equatable {
 
 public struct PlayingModel {
     public var controls = MusicControlsModel()
+    /// macOS doesn't let Perch control the player: show "Allow music controls in Settings" instead of the cover.
+    public var needsPermission = false
     public var outputs: [OutputModel] = []
     public var nowPlaying: NowPlayingModel?
     public var artwork: NSImage?

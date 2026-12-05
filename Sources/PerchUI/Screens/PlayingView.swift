@@ -5,6 +5,7 @@ public struct PlayingActions {
     public var next: () -> Void = {}
     public var previous: () -> Void = {}
     public var openMusic: () -> Void = {}
+    public var openMusicSettings: () -> Void = {}
     public var startFocus: () -> Void = {}
     public var pauseFocus: () -> Void = {}
     public var resumeFocus: () -> Void = {}
@@ -42,11 +43,18 @@ public struct PlayingView: View {
             let tint = ArtPalette.palette(for: model.artwork)?.primary
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 32) {
-                    ArtworkView(image: model.artwork, size: 214, radius: 16)
-                        // The cover's colour, as light falling from behind the artwork.
-                        .shadow(color: (tint ?? .white).opacity(tint == nil ? 0.08 : 0.5), radius: 34, y: 14)
-                        .id(np.title + np.artist)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    Group {
+                        if model.needsPermission {
+                            MusicPermissionNote(action: actions.openMusicSettings)
+                                .frame(width: 214, height: 214).glass(radius: 16, padding: 0)
+                        } else {
+                            ArtworkView(image: model.artwork, size: 214, radius: 16)
+                                // The cover's colour, as light falling from behind the artwork.
+                                .shadow(color: (tint ?? .white).opacity(tint == nil ? 0.08 : 0.5), radius: 34, y: 14)
+                                .id(np.title + np.artist)
+                                .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
                             Label("Playing in \(np.source)", systemImage: Self.sourceSymbol(np.source))

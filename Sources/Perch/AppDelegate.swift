@@ -101,6 +101,7 @@ import PerchUI
                                                   notch: notch, music: music, lookStore: lookStore,
                                                   audioLevels: audioLevels) { [weak self] in self?.notch.open() }
         notch.openSettings = { [weak self] in self?.settingsWindow.show() }
+        notch.openSettingsPane = { [weak self] pane in self?.settingsWindow.show(pane) }
         buildStatusItem()
         installEditMenu()
         observePanelForNoteFlush()

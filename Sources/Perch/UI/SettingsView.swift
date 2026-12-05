@@ -62,6 +62,9 @@ struct SettingsView: View {
                                  set: { alerts.leadMinutes = $0 })
         st.musicControls = Binding(get: { music.controlsEnabled }, set: { music.controlsEnabled = $0 })
         st.braveConnected = music.browserConnected
+        let refused = [PlayerApp.music, .spotify].filter { music.permission[$0] == .denied }.map(\.displayName)
+        st.musicPermissionNote = music.controlsEnabled && !refused.isEmpty
+            ? "Perch isn't allowed to control \(refused.joined(separator: " and "))." : nil
         st.braveExtensionFolder = BrowserBridge.preparedExtensionFolder
         st.coverColour = Binding(get: { lookStore.settings.coverColour }, set: { lookStore.settings.coverColour = $0 })
         st.visualiser = Binding(get: { lookStore.settings.visualiser }, set: { on in
@@ -88,6 +91,9 @@ struct SettingsView: View {
         a.openAudioPrivacy = {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
         }
+        a.openAutomationPrivacy = {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+        }
         a.openBraveExtensions = { done in BrowserBridge.openExtensionsPage(completion: done) }
         a.copyBraveFolderPath = {
             NSPasteboard.general.clearContents()
@@ -103,6 +109,8 @@ struct SettingsView: View {
 
         return SettingsScreen(pane: Binding(get: { selection.pane }, set: { selection.pane = $0 }), state: st, actions: a)
             .onChange(of: launchAtLogin) { _, on in setLogin(on) }
+            // Allowed in System Settings meanwhile? Re-read (never prompts) so the note and covers recover.
+            .onAppear { for app in [PlayerApp.music, .spotify] where MusicController.isInstalled(app) { music.checkPermission(app, ask: false) } }
     }
 
     static let audioDeclinedNote =

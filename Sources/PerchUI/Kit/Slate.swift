@@ -57,3 +57,23 @@ public struct ProgressRing: View {
         .accessibilityLabel(total > 0 ? "\(done) of \(total) done" : "No tasks")
     }
 }
+
+/// In the cover's place when macOS doesn't let Perch control the player.
+public struct MusicPermissionNote: View {
+    let action: () -> Void
+    public init(action: @escaping () -> Void) { self.action = action }
+    public var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: "lock.fill").font(.system(size: 18)).foregroundStyle(Ink.secondary)
+                Text("Allow music controls in Settings").ptype(.meta).foregroundStyle(Ink.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Perch isn't allowed to control this player. Open Settings.")
+    }
+}
