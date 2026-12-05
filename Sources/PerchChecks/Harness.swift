@@ -35,3 +35,17 @@ func tempFileURL(_ name: String = "perch.json") -> URL {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir.appendingPathComponent(name)
 }
+
+/// A throwaway UserDefaults suite for a check; cleaned up afterwards. Emptying the suite isn't enough:
+/// macOS still writes an empty `<name>.plist` into ~/Library/Preferences, so that file is deleted too.
+@MainActor func withScratchDefaults(_ body: (UserDefaults, String) throws -> Void) rethrows {
+    let name = "perch-checks-\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: name)!
+    defer {
+        d.removePersistentDomain(forName: name)
+        CFPreferencesAppSynchronize(name as CFString)
+        try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Preferences/\(name).plist"))
+    }
+    try body(d, name)
+}

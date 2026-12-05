@@ -15,19 +15,14 @@ import PerchCore
         let data = try JSONEncoder().encode(s)
         expectEqual(try JSONDecoder().decode(PanelSettings.self, from: data), s)
     }
-    suite("PanelSettings defaults round trip") {
-        let suiteName = "perch-checks-\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: suiteName)!
+    suite("PanelSettings defaults round trip") { withScratchDefaults { d, _ in
         expectEqual(PanelSettings.load(from: d), PanelSettings(), "missing → defaults")
         PanelSettings(width: 720, height: 300, textScale: 1.2).save(to: d)
         expectEqual(PanelSettings.load(from: d), PanelSettings(width: 720, height: 300, textScale: 1.2))
         d.set(Data("junk".utf8), forKey: PanelSettings.defaultsKey)
         expectEqual(PanelSettings.load(from: d), PanelSettings(), "junk → defaults")
-        d.removePersistentDomain(forName: suiteName)
-    }
-    suite("LookSettings defaults round trip") {
-        let suiteName = "perch-checks-\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: suiteName)!
+    } }
+    suite("LookSettings defaults round trip") { withScratchDefaults { d, _ in
         let defaults = LookSettings()
         expect(defaults.coverColour && !defaults.visualiser && defaults.countdown && defaults.charging, "defaults")
         expectEqual(LookSettings.load(from: d), defaults, "missing → defaults")
@@ -36,6 +31,16 @@ import PerchCore
         changed.save(to: d)
         expectEqual(LookSettings.load(from: d), changed)
         expectEqual(d.object(forKey: "music.visualiser") as? Bool, true, "key")
-        d.removePersistentDomain(forName: suiteName)
+    } }
+}
+
+@MainActor func runScratchDefaultsChecks() {
+    suite("scratch settings leave nothing behind") {
+        var name = ""
+        withScratchDefaults { d, n in name = n; d.set(true, forKey: "probe") }
+        let file = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Preferences/\(name).plist")
+        expect(!name.isEmpty, "helper ran")
+        expect(!FileManager.default.fileExists(atPath: file.path), "left \(file.lastPathComponent) in ~/Library/Preferences")
     }
 }

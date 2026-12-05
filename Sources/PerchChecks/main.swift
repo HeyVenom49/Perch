@@ -43,6 +43,7 @@ MainActor.assumeIsolated {
     runAudioRetryChecks()
     runVerifyFixChecks()
     runPageChecks()
+    runScratchDefaultsChecks()
     runSlateChecks()
 
     if Harness.failures.isEmpty {
