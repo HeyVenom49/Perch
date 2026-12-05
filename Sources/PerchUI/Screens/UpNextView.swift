@@ -35,12 +35,14 @@ public struct UpNextView: View {
             }
             if !model.days.isEmpty {
                 PScroll {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         ForEach(Array(model.days.enumerated()), id: \.offset) { _, day in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(day.heading).ptype(.sectionTitle).foregroundStyle(Ink.secondary).padding(.bottom, 4)
                                 ForEach(day.events) { EventLine(event: $0, join: actions.join) }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glass(radius: 18, padding: 12)
                         }
                     }
                 }

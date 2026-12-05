@@ -64,7 +64,7 @@ public struct TodayView: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(.rect)
-                                .dropDestination(for: String.self) { ids, _ in drop(ids, to: day.day) }
+                                .taskDrop { ids in drop(ids, to: day.day) }
                             }
                         } else {
                             if model.today.isEmpty {
@@ -85,12 +85,12 @@ public struct TodayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(.rect)
-            .dropDestination(for: String.self) { ids, _ in
+            .taskDrop { ids in
                 guard !model.isWeek else { return false }
                 return drop(ids, to: today)
             }
 
-            ColumnDivider()
+            Spacer().frame(width: 16)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -108,9 +108,11 @@ public struct TodayView: View {
                     }
                 }
             }
-            .frame(width: 196, alignment: .topLeading)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .frame(width: 210, alignment: .topLeading)
+            .glass()
             .contentShape(.rect)
-            .dropDestination(for: String.self) { ids, _ in drop(ids, to: nil) }
+            .taskDrop { ids in drop(ids, to: nil) }
         }
     }
 }
@@ -165,4 +167,17 @@ struct DayCard: View {
         .padding(.bottom, 10)
         .overlay(alignment: .bottom) { Rectangle().fill(Ink.hairline).frame(height: 1) }
     }
+}
+
+/// Dropping a dragged task (its UUID string). Left out of snapshots, which can't draw drop targets.
+struct TaskDrop: ViewModifier {
+    let perform: ([String]) -> Bool
+    @Environment(\.perchSnapshotMode) private var snapshot
+    func body(content: Content) -> some View {
+        if snapshot { content } else { content.dropDestination(for: String.self) { ids, _ in perform(ids) } }
+    }
+}
+
+extension View {
+    func taskDrop(_ perform: @escaping ([String]) -> Bool) -> some View { modifier(TaskDrop(perform: perform)) }
 }
