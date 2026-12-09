@@ -4,14 +4,14 @@ Your day, in the MacBook notch. Hover over the notch, click it, or press **⌥N*
 
 - **Today:** tasks with plain-English dates ("call mom tomorrow at 5pm"), voice dictation, Inbox and Week views, optional sync with Apple Reminders.
 - **Up next:** Apple Calendar plus any calendar link, with meeting alerts and a one-click Join.
-- **Music:** Apple Music, Spotify and Brave (with the Perch for Brave extension). The colours come from the album art. Shuffle, repeat, favourite, volume, and a picker for where the sound plays.
+- **Music:** Apple Music, Spotify and Brave (with the Perch for Brave extension). The colours come from the album art. Shuffle, repeat, favourite, the Mac volume, a volume for each app making sound, and a picker for where the sound plays.
 - **Focus:** a watch-style dial you turn to set the length, with background sounds.
 - **Notes, Clips, Shelf, Insights:** daily notes, recent copies and screenshots, a shelf for files (drag out to move, or AirDrop), and your week at a glance.
 - Works on external displays too.
 
 ## Install
 
-1. Download **Perch-1.1.3.zip** from the [latest release](../../releases/latest) and open it.
+1. Download **Perch-1.1.4.zip** from the [latest release](../../releases/latest) and open it.
 2. Drag **Perch** into your **Applications** folder.
 3. Open Perch. The first time, macOS says it can't check the app for malicious software, because Perch isn't distributed through Apple's paid developer programme. To allow it once:
    **System Settings → Privacy & Security**, scroll down to *"Perch" was blocked…*, click **Open Anyway**, then confirm.
