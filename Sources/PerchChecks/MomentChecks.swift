@@ -37,4 +37,23 @@ import PerchCore
         expectEqual(EarsKind.winner([.charging, .focus]), .charging)
         expectEqual(EarsKind.winner([]), .none)
     }
+    suite("cover glow keeps showing under other ears") {
+        func glow(_ ears: EarsKind, playing: Bool = true, colour: Bool = true, open: Bool = false) -> NotchMoments.Glow {
+            NotchMoments.glow(ears: ears, panelOpen: open, musicPlaying: playing, hasCoverColour: colour)
+        }
+        expectEqual(glow(.music), .cover)
+        expectEqual(glow(.focus), .cover, "a running timer keeps the music glow")
+        expectEqual(glow(.meeting), .cover, "a meeting countdown keeps the music glow")
+        expectEqual(glow(.charging), .charging)
+        expectEqual(glow(.focus, playing: false), .none)
+        expectEqual(glow(.music, colour: false), .none)
+        expectEqual(glow(.music, open: true), .none)
+        expectEqual(glow(.charging, open: true), .none)
+    }
+    suite("system volume shown") {
+        expectEqual(NotchMoments.shownVolume(0.4, muted: false), 0.4)
+        expectEqual(NotchMoments.shownVolume(0.4, muted: true), 0, "muted reads as empty")
+        expectEqual(NotchMoments.shownVolume(1.3, muted: false), 1, "clamped")
+        expectEqual(NotchMoments.shownVolume(nil, muted: false), nil, "no volume control on this output")
+    }
 }

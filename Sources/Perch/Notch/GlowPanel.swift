@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import PerchCore
 import PerchUI
 
 /// Whether a glow window is showing its light (its view fades with this).
@@ -87,13 +88,26 @@ final class GlowPanel: NSPanel {
 }
 
 /// The cover's colour glowing out from under the closed notch. Shown only while the notch is closed and
-/// settled, music is playing, and "Colour from album art" is on and the cover gives a colour.
+/// settled, music is playing, and "Colour from album art" is on and the cover gives a colour — also while
+/// a focus timer or meeting countdown holds the ears.
 /// The charging moment glows too, in steady green (the charging setting already gates the moment).
 struct CoverGlowView: View {
     static func isVisible(controller: NotchController, music: MusicController, look: LookStore) -> Bool {
-        guard !controller.isOpen, !controller.closing else { return false }
-        if case .charging = controller.ears { return true }
-        return controller.ears == .music && music.nowPlaying?.isPlaying == true && palette(music: music, look: look) != nil
+        glow(controller: controller, music: music, look: look) != .none
+    }
+
+    /// The music keeps its glow while a timer or meeting countdown holds the ears.
+    static func glow(controller: NotchController, music: MusicController, look: LookStore) -> NotchMoments.Glow {
+        let ears: EarsKind = switch controller.ears {
+        case .none: .none
+        case .music: .music
+        case .focus: .focus
+        case .meeting: .meeting
+        case .charging: .charging
+        }
+        return NotchMoments.glow(ears: ears, panelOpen: controller.isOpen || controller.closing,
+                                 musicPlaying: music.nowPlaying?.isPlaying == true,
+                                 hasCoverColour: palette(music: music, look: look) != nil)
     }
 
     static func palette(music: MusicController, look: LookStore) -> (primary: Color, secondary: Color)? {

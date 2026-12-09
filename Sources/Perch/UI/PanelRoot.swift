@@ -411,12 +411,12 @@ struct PanelRoot: View {
         var m = model
         let c = music.controls, f = music.features
         m.controls = MusicControlsModel(shuffle: f.shuffle ? c.shuffle : nil, repeatMode: f.repeatModes.isEmpty ? nil : c.repeatMode?.rawValue,
-                                        favorite: f.favorite ? c.favorite : nil, volume: f.volume ? c.volume : nil)
+                                        favorite: f.favorite ? c.favorite : nil, volume: outputs.volume)
         m.outputs = outputs.devices.map { OutputModel(id: $0.id, name: $0.name, symbol: $0.symbol, isCurrent: $0.id == outputs.current) }
         a.toggleShuffle = music.toggleShuffle
         a.cycleRepeat = music.cycleRepeat
         a.toggleFavorite = music.toggleFavorite
-        a.setVolume = music.setVolume
+        a.setVolume = outputs.setVolume   // the Mac's volume, same as the volume keys
         a.pickOutput = outputs.select
         a.refreshControls = { music.refreshControls(); outputs.refresh() }
         return (m, a)

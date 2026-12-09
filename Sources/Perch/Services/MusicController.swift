@@ -108,11 +108,10 @@ import PerchCore
         }
     }
 
-    // MARK: Shuffle, repeat, like, volume
+    // MARK: Shuffle, repeat, like (volume is the Mac's: AudioOutputs)
 
     /// Read from the player; optimistic while a change is on its way.
     private(set) var controls = PlayerControlsState()
-    @ObservationIgnored private var volumeWork: DispatchWorkItem?
 
     var features: PlayerFeatures { PlayerFeatures.of(nowPlaying?.app ?? .browser) }
 
@@ -144,18 +143,6 @@ import PerchCore
         guard let app = nowPlaying?.app, features.favorite, let current = controls.favorite else { return }
         controls.favorite = !current
         run(app, PlayerScript.setFavorite(!current)) { _ in }
-    }
-
-    /// Dragging sends at most one command every 0.12 s.
-    func setVolume(_ level: Double) {
-        guard let app = nowPlaying?.app, features.volume else { return }
-        controls.volume = level
-        volumeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.run(app, PlayerScript.setVolume(level, app: app)) { _ in } }
-        }
-        volumeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
     }
 
     // MARK: Brave (via the Perch extension)

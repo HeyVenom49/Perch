@@ -39,6 +39,23 @@ public enum NotchMoments {
         return MeetingCountdown(eventID: e.id, title: e.title, minutes: minutes, colorHex: e.colorHex)
     }
 
+    /// What glows out from under the closed notch.
+    public enum Glow: Equatable, Sendable { case none, cover, charging }
+
+    /// The charging moment glows green; otherwise playing music glows in the cover's colour, whatever the
+    /// ears show (a timer or meeting countdown takes the ears, not the music's light). Nothing while open.
+    public static func glow(ears: EarsKind, panelOpen: Bool, musicPlaying: Bool, hasCoverColour: Bool) -> Glow {
+        guard !panelOpen else { return .none }
+        if ears == .charging { return .charging }
+        return musicPlaying && hasCoverColour ? .cover : .none
+    }
+
+    /// The Mac's output volume as the volume bar shows it: empty while muted; nil when the output has no volume.
+    public static func shownVolume(_ volume: Double?, muted: Bool) -> Double? {
+        guard let volume else { return nil }
+        return muted ? 0 : min(1, max(0, volume))
+    }
+
     /// True when the Mac was just plugged in (not on first sample at launch).
     public static func chargingStarted(previous: PowerState?, current: PowerState) -> Bool {
         guard case .battery = previous, case .ac = current else { return false }
