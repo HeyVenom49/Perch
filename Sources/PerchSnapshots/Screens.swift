@@ -122,6 +122,21 @@ import UniformTypeIdentifiers
                                            isPlaying: true, progress: 0.55, elapsed: "2:22", remaining: "-1:41")
     s.render("Playing", "Playing colourful cover", full(.playing, PlayingView(model: colourful,
         scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtPalette.palette(for: Samples.colourfulArt)?.primary ?? .white)))))
+    func appIcon(_ path: String) -> NSImage? { NSWorkspace.shared.icon(forFile: path) }
+    var withApps = colourful
+    withApps.apps = [AppVolumeModel(id: "com.brave.Browser", name: "Brave", icon: appIcon("/Applications/Safari.app"), level: 0.4, muted: false, unavailable: false),
+                     AppVolumeModel(id: "com.apple.Music", name: "Music", icon: appIcon("/System/Applications/Music.app"), level: 1, muted: false, unavailable: false),
+                     AppVolumeModel(id: "us.zoom.xos", name: "Zoom", icon: appIcon("/System/Applications/FaceTime.app"), level: 0.7, muted: true, unavailable: false)]
+    s.render("Playing", "Playing app volumes", note: "list open: Brave 40 %, Music 100 %, Zoom muted",
+             full(.playing, PlayingView(model: withApps, appsOpen: true,
+                  scrubber: AnyView(ProgressLine(progress: 0.55, tint: ArtPalette.palette(for: Samples.colourfulArt)?.primary ?? .white)))))
+    var quietApps = withApps
+    quietApps.nowPlaying = nil
+    quietApps.systemVolume = 0.6
+    quietApps.apps = Array(withApps.apps.suffix(1)) + [AppVolumeModel(id: "com.example.game", name: "Game", icon: appIcon("/System/Applications/Chess.app"),
+                                                                       level: 1, muted: false, unavailable: true)]
+    s.render("Playing", "Playing nothing, apps sound", note: "no song, a call and a game making sound; game's capture failed",
+             full(.playing, PlayingView(model: quietApps, appsOpen: true)))
     let pal = ArtPalette.palette(for: Samples.colourfulArt)
     let levelsFixed: [Float] = (0..<24).map { 0.2 + 0.8 * Float(abs(sin(Double($0) * 0.55 + 0.4))) }
     s.render("Playing", "Playing visualiser", note: "band from fixed levels, cover colours",

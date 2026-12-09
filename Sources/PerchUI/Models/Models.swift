@@ -209,8 +209,26 @@ public struct OutputModel: Identifiable, Equatable {
     }
 }
 
+/// One app making sound, with its own level (per-app volume on the Music page).
+public struct AppVolumeModel: Identifiable, Equatable {
+    public var id: String
+    public var name: String
+    public var icon: NSImage?
+    public var level: Double
+    public var muted: Bool
+    /// Perch couldn't take over this app's sound (no audio-capture permission): the row explains instead.
+    public var unavailable: Bool
+    public init(id: String, name: String, icon: NSImage?, level: Double, muted: Bool, unavailable: Bool) {
+        self.id = id; self.name = name; self.icon = icon; self.level = level; self.muted = muted; self.unavailable = unavailable
+    }
+}
+
 public struct PlayingModel {
     public var controls = MusicControlsModel()
+    /// Apps making sound right now (empty hides the list button).
+    public var apps: [AppVolumeModel] = []
+    /// The Mac's volume, for the "nothing playing" page (the song page reads it from `controls.volume`).
+    public var systemVolume: Double?
     /// macOS doesn't let Perch control the player: show "Allow music controls in Settings" instead of the cover.
     public var needsPermission = false
     public var outputs: [OutputModel] = []

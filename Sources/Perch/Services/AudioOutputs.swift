@@ -13,7 +13,9 @@ import PerchCore
     }
 
     private(set) var devices: [Device] = []
-    private(set) var current: AudioDeviceID = 0 { didSet { if current != oldValue { watchVolume() } } }
+    private(set) var current: AudioDeviceID = 0 { didSet { if current != oldValue { watchVolume(); onOutputChanged?() } } }
+    /// Called when the default output changes (per-app volume moves its sessions to the new device).
+    @ObservationIgnored var onOutputChanged: (() -> Void)?
     /// The current output's volume (0…1, empty while muted), the one the volume keys change; nil when the
     /// output has no volume of its own (some HDMI and AirPlay outputs).
     private(set) var volume: Double?

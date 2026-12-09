@@ -24,6 +24,8 @@ import PerchUI
     private var externalNotches: ExternalNotches!
     private var lookStore: LookStore!
     private var audioLevels: AudioLevels!
+    private var appVolumes: AppVolumes!
+    private var appAudio: AppAudioList!
     private var powerWatcher: PowerWatcher!
     private let presence = ScreenPresence()
     /// URLs that arrive before launch finishes (Perch opened by a link).
@@ -53,6 +55,15 @@ import PerchUI
         let audioLevels = AudioLevels()
         self.lookStore = lookStore
         self.audioLevels = audioLevels
+        // Per-app volume: the levels come first (the list keeps turned-down apps listed), then the live list.
+        let appVolumes = AppVolumes(outputs: outputs)
+        let appAudio = AppAudioList { [weak appVolumes] id in
+            guard let levels = appVolumes?.levels else { return (1, false) }
+            return (levels.level(id), levels.muted.contains(id))
+        }
+        appVolumes.attach(appAudio)
+        self.appVolumes = appVolumes
+        self.appAudio = appAudio
         var engine: FocusEngine!
         var alertCenter: AlertCenter!
         notch = NotchController { controller in
@@ -62,6 +73,7 @@ import PerchUI
                 .environment(calendar).environment(alertCenter).environment(clips)
                 .environment(music).environment(dictation).environment(prompts).environment(shelf)
                 .environment(reminders).environment(outputs).environment(lookStore).environment(audioLevels)
+                .environment(appVolumes).environment(appAudio)
         }
         alerts = alertCenter
         var lastTrack: String?

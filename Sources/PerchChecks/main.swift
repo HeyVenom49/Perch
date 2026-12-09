@@ -2,6 +2,7 @@ import Foundation
 
 MainActor.assumeIsolated {
     runSmokeChecks()
+    runAppVolumeChecks()
     runPersistenceChecks()
     runTaskChecks()
     runNoteChecks()

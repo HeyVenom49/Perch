@@ -267,7 +267,7 @@ final class TapSession {
     static func start(ringSize: Int) throws(AudioTapError) -> TapSession {
         // Perch plays no audio of its own, so if Core Audio has no process object for it there is nothing
         // to exclude: tap everything rather than fail.
-        let own = try processObject(for: getpid())
+        let own = try CA.processObject(for: getpid())
         let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: own == kAudioObjectUnknown ? [] : [own])
         desc.uuid = UUID()
         desc.name = "Perch levels"
@@ -276,17 +276,17 @@ final class TapSession {
 
         let session = TapSession(ring: SampleRing(size: ringSize))
         var tap = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateProcessTap(desc, &tap), "create process tap")
+        try CA.check(AudioHardwareCreateProcessTap(desc, &tap), "create process tap")
         session.tapID = tap
 
         // Anything that throws from here tears the partial session down via deinit.
-        let format: AudioStreamBasicDescription = try read(tap, kAudioTapPropertyFormat, "read tap format")
+        let format: AudioStreamBasicDescription = try CA.read(tap, kAudioTapPropertyFormat, "read tap format")
         guard format.mFormatID == kAudioFormatLinearPCM, format.mFormatFlags & kAudioFormatFlagIsFloat != 0,
               format.mBitsPerChannel == 32 else {
             throw AudioTapError(step: "unexpected tap format", status: OSStatus(kAudioHardwareUnsupportedOperationError))
         }
         if format.mSampleRate > 0 { session.sampleRate = format.mSampleRate }
-        let tapUID: CFString = try readCF(tap, kAudioTapPropertyUID, "read tap UID")
+        let tapUID: CFString = try CA.readCF(tap, kAudioTapPropertyUID, "read tap UID")
 
         let config: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Perch levels",
@@ -301,13 +301,13 @@ final class TapSession {
                                                kAudioSubTapUIDKey: tapUID as String]],
         ]
         var aggregate = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), "create aggregate device")
+        try CA.check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), "create aggregate device")
         session.aggregateID = aggregate
 
         var proc: AudioDeviceIOProcID?
-        try check(AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil, makeIOBlock(session.ring)), "create IO proc")
+        try CA.check(AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil, makeIOBlock(session.ring)), "create IO proc")
         session.procID = proc
-        try check(AudioDeviceStart(aggregate, proc), "start device")
+        try CA.check(AudioDeviceStart(aggregate, proc), "start device")
         session.running = true
         return session
     }
@@ -338,42 +338,5 @@ final class TapSession {
         { _, input, _, _, _ in ring.append(input) }
     }
 
-    private static func processObject(for pid: pid_t) throws(AudioTapError) -> AudioObjectID {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
-                                                 mScope: kAudioObjectPropertyScopeGlobal,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var pid = pid
-        var object = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        try check(AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
-                                             UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object),
-                  "translate PID to process object")
-        return object
-    }
 
-    private static func read<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
-                                _ step: String) throws(AudioTapError) -> T {
-        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var size = UInt32(MemoryLayout<T>.size)
-        let p = UnsafeMutableRawPointer.allocate(byteCount: MemoryLayout<T>.size, alignment: MemoryLayout<T>.alignment)
-        defer { p.deallocate() }
-        try check(AudioObjectGetPropertyData(object, &address, 0, nil, &size, p), step)
-        return p.load(as: T.self)
-    }
-
-    private static func readCF(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
-                               _ step: String) throws(AudioTapError) -> CFString {
-        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var size = UInt32(MemoryLayout<CFString?>.size)
-        var value: Unmanaged<CFString>?
-        try check(AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value), step)
-        guard let value else { throw AudioTapError(step: step, status: OSStatus(kAudioHardwareBadObjectError)) }
-        return value.takeRetainedValue()
-    }
-
-    private static func check(_ status: OSStatus, _ step: String) throws(AudioTapError) {
-        guard status == noErr else { throw AudioTapError(step: step, status: status) }
-    }
 }

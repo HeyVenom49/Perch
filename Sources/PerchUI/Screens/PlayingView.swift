@@ -19,6 +19,8 @@ public struct PlayingActions {
     public var toggleFavorite: () -> Void = {}
     public var setVolume: (Double) -> Void = { _ in }
     public var pickOutput: (UInt32) -> Void = { _ in }
+    public var setAppVolume: (String, Double) -> Void = { _, _ in }
+    public var toggleAppMute: (String) -> Void = { _ in }
     /// The Music page appeared: read shuffle/repeat/like/volume fresh from the player.
     public var refreshControls: () -> Void = {}
     public init() {}
@@ -32,10 +34,28 @@ public struct PlayingView: View {
     let levels: [Float]?
     let palette: (primary: Color, secondary: Color)?
     let reduceMotion: Bool
-    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(), scrubber: AnyView = AnyView(EmptyView()),
+    /// The per-app volume list is open.
+    @ViewState private var appsOpen: Bool
+    /// `appsOpen` starts the list open (snapshots).
+    public init(model: PlayingModel, actions: PlayingActions = PlayingActions(), appsOpen: Bool = false,
+                scrubber: AnyView = AnyView(EmptyView()),
                 levels: [Float]? = nil, palette: (primary: Color, secondary: Color)? = nil, reduceMotion: Bool = false) {
         self.model = model; self.actions = actions; self.scrubber = scrubber
         self.levels = levels; self.palette = palette; self.reduceMotion = reduceMotion
+        _appsOpen = ViewState(initialValue: appsOpen)
+    }
+
+    private var showApps: Bool { appsOpen && !model.apps.isEmpty }
+
+    private func appsButton(tint: Color) -> some View {
+        AppVolumeButton(count: model.apps.count, open: showApps, tint: tint) {
+            withAnimation(.easeOut(duration: 0.18)) { appsOpen.toggle() }
+        }
+    }
+
+    private func appsCard(tint: Color) -> some View {
+        AppVolumeCard(apps: model.apps, tint: tint, set: actions.setAppVolume, toggleMute: actions.toggleAppMute)
+            .transition(.opacity.combined(with: .offset(y: -6)))
     }
 
     public var body: some View {
@@ -104,6 +124,7 @@ public struct PlayingView: View {
                                 VolumeBar(value: volume, tint: tint ?? .white, set: actions.setVolume)
                                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(Ink.tertiary)
                             } else { Spacer() }
+                            if !model.apps.isEmpty { appsButton(tint: tint ?? .white).padding(.leading, 4) }
                             if !model.outputs.isEmpty {
                                 OutputMenu(outputs: model.outputs, pick: actions.pickOutput).padding(.leading, 6)
                             }
@@ -112,6 +133,11 @@ public struct PlayingView: View {
                         .padding(.top, 10)
                     }
                     .frame(height: 230)
+                    // The list rises from its button over the transport, leaving the volume row in view, so nothing
+                    // else on the page moves.
+                    .overlay(alignment: .bottom) {
+                        if showApps { appsCard(tint: tint ?? .white).padding(.bottom, 36) }
+                    }
                 }
                 .padding(.top, 14)
                 Spacer(minLength: 0)
@@ -121,6 +147,25 @@ public struct PlayingView: View {
             }
             .animation(.easeInOut(duration: 0.35), value: np.title + np.artist)
             .onAppear(perform: actions.refreshControls)
+        } else if !model.apps.isEmpty {
+            // No song, but apps are making sound (a call, a game): keep the volumes one click away.
+            VStack(spacing: 14) {
+                EmptyState(symbol: "music.note", title: "Nothing playing",
+                           text: "Other apps are making sound. Set each one's volume here.")
+                    .frame(maxHeight: 150)
+                HStack(spacing: 10) {
+                    if let volume = model.systemVolume {
+                        Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(Ink.tertiary)
+                        VolumeBar(value: volume, tint: .white, set: actions.setVolume)
+                        Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(Ink.tertiary)
+                    } else { Spacer() }
+                    appsButton(tint: .white).padding(.leading, 4)
+                }
+                .frame(width: 420, height: 20)
+                if showApps { appsCard(tint: .white).frame(width: 420) }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
         } else {
             EmptyState(symbol: "music.note", title: "Nothing playing",
                        text: "Play something in Music, Spotify or Brave and it shows up here.",

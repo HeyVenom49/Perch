@@ -13,6 +13,8 @@ struct PanelRoot: View {
     @Environment(ClipWatcher.self) private var clips
     @Environment(MusicController.self) private var music
     @Environment(AudioOutputs.self) private var outputs
+    @Environment(AppVolumes.self) private var appVolumes
+    @Environment(AppAudioList.self) private var appAudio
     @Environment(LookStore.self) private var look
     @Environment(DayPrompts.self) private var prompts
     @Environment(ShelfService.self) private var shelf
@@ -393,6 +395,11 @@ struct PanelRoot: View {
         return music.permission[app] == .denied
     }
 
+    /// An app's icon by bundle ID (cached by AppKit).
+    private static func appIcon(_ bundleID: String) -> NSImage? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.icon
+    }
+
     private func playingParts(now: Date) -> (PlayingModel, PlayingActions) {
         let focus = focus
         var model = PlayingModel(nowPlaying: nowPlayingModel(now: now), artwork: music.artwork, focus: focusModel,
@@ -417,6 +424,14 @@ struct PanelRoot: View {
         a.cycleRepeat = music.cycleRepeat
         a.toggleFavorite = music.toggleFavorite
         a.setVolume = outputs.setVolume   // the Mac's volume, same as the volume keys
+        let levels = appVolumes.levels, failed = appVolumes.failed
+        m.apps = appAudio.apps.map { app in
+            AppVolumeModel(id: app.id, name: app.name, icon: Self.appIcon(app.id), level: levels.level(app.id),
+                           muted: levels.muted.contains(app.id), unavailable: failed.contains(app.id))
+        }
+        m.systemVolume = outputs.volume
+        a.setAppVolume = { id, level in appVolumes.setLevel(level, for: id) }
+        a.toggleAppMute = appVolumes.toggleMute
         a.pickOutput = outputs.select
         a.refreshControls = { music.refreshControls(); outputs.refresh() }
         return (m, a)
